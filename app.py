@@ -17,7 +17,27 @@ from qpcr_statistics import run_statistics
 from qpcr_graphs import result_figure, static_figure, curve_figure, PALETTE, analysis_report
 
 st.set_page_config(page_title='EasyLab Next · qPCR', page_icon='🧬', layout='wide')
-st.markdown('<style>.block-container{max-width:1300px;padding-top:4rem} h1{letter-spacing:-.035em} [data-testid="stSidebar"]{background:#eef5f5} .stCaption{line-height:1.5} [data-testid="stSidebar"][aria-expanded="false"]{visibility:hidden} button[data-testid="stExpandSidebarButton"]{width:auto!important;gap:4px;padding-right:8px} button[data-testid="stExpandSidebarButton"]::after{content:"Steps";font-size:.85rem}</style>', unsafe_allow_html=True)
+st.markdown('''<style>
+:root { --qpcr-accent: #664a91; --qpcr-accent-soft: rgba(102, 74, 145, .11); --qpcr-accent-border: rgba(102, 74, 145, .28); }
+.block-container { max-width: 1320px; padding-top: 3.4rem; padding-bottom: 3rem; }
+h1 { letter-spacing: -.035em; }
+[data-testid="stSidebar"] { background: linear-gradient(180deg, #f2eef8, #faf9fc 58%); }
+.stCaption { line-height: 1.5; }
+.stButton > button, .stDownloadButton > button { border-radius: 8px; transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.stButton > button:active, .stDownloadButton > button:active { transform: translateY(1px); }
+.stButton > button:focus-visible, .stDownloadButton > button:focus-visible { outline: 3px solid var(--qpcr-accent-border); outline-offset: 2px; }
+.stButton > button[kind="primary"], .stDownloadButton > button[kind="primary"] { background: var(--qpcr-accent); border-color: var(--qpcr-accent); }
+.stButton > button[kind="primary"]:hover { background: #4f3675; border-color: #4f3675; }
+.stProgress > div > div > div > div { background: linear-gradient(90deg, #664a91, #ad87d2); }
+.qpcr-active-step { display: flex; align-items: center; gap: .7rem; margin: 0 0 .4rem; color: #524964; font-size: .8rem; font-weight: 600; }
+.qpcr-step-icon { display: inline-flex; width: 18px; height: 18px; color: var(--qpcr-accent); }
+.qpcr-step-icon svg { width: 100%; height: 100%; }
+.qpcr-active-step progress { width: min(240px, 38vw); height: 5px; accent-color: var(--qpcr-accent); }
+[data-testid="stSidebar"][aria-expanded="false"] { visibility: hidden; }
+button[data-testid="stExpandSidebarButton"] { width: auto !important; gap: 4px; padding-right: 8px; }
+button[data-testid="stExpandSidebarButton"]::after { content: "Steps"; font-size: .85rem; }
+@media (prefers-reduced-motion: reduce) { .stButton > button, .stDownloadButton > button { transition: none; } }
+</style>''', unsafe_allow_html=True)
 try:
     paths = storage_paths()
 except ValueError as exc:
@@ -66,7 +86,7 @@ def result_tables():
     return {name: pd.DataFrame(value) for name, value in run['results'].items() if isinstance(value, list)}
 
 def csv_download(label, data, filename, sep=','):
-    st.download_button(label, data.to_csv(index=False,sep=sep), filename, 'text/csv' if sep==',' else 'text/tab-separated-values')
+    st.download_button(label, data.to_csv(index=False,sep=sep), filename, 'text/csv' if sep==',' else 'text/tab-separated-values', icon=':material/download:')
 
 def reference_file_tag(reference):
     name = re.sub(r'[^a-z0-9]+', '-', reference['name'].casefold()).strip('-')
@@ -105,7 +125,7 @@ with st.sidebar:
         st.rerun()
     with b.popover('Reset'):
         st.caption('Reset review status and dependent results; keep imported values.')
-        if st.button('Reset step review'):
+        if st.button('Reset step review', icon=':material/refresh:'):
             stage = STEPS.index(st.session_state.step)
             result = changed(run, {}, stage)
             result['approvals'].pop(str(stage), None)
@@ -116,11 +136,11 @@ with st.sidebar:
                 result.update(raw=[], sources=[], wells=[], standards=[])
             replace_run(result)
         confirm_reset = st.checkbox('Start a new experiment')
-        if st.button('Confirm new experiment', disabled=not confirm_reset):
+        if st.button('Confirm new experiment', icon=':material/add_circle:', disabled=not confirm_reset):
             replace_run(fresh_run(run))
     with st.expander('Open saved experiment'):
         package = st.file_uploader('Experiment package', type=['json'], key='open_package')
-        if package and st.button('Open package'):
+        if package and st.button('Open package', icon=':material/folder_open:'):
             try:
                 replace_run(decode_package(package.getvalue()))
             except (ValueError, TypeError) as exc:
@@ -129,7 +149,7 @@ with st.sidebar:
         saved = sorted([p for p in directory.glob('*.easylab.json') if not p.is_symlink()], key=lambda p:p.stat().st_mtime, reverse=True) if directory.exists() else []
         if saved:
             selected = st.selectbox('Saved locally', [p.name for p in saved])
-            if st.button('Open local experiment'):
+            if st.button('Open local experiment', icon=':material/folder_open:'):
                 try:
                     replace_run(decode_package((directory / selected).read_bytes()))
                 except (ValueError, TypeError) as exc:
@@ -141,8 +161,12 @@ with st.sidebar:
     st.caption('Practice data are fictional. Originals are kept inside each saved experiment package.')
 
 stage = STEPS.index(st.session_state.step)
-st.caption(' · '.join(f"{'✓' if str(i) in run['approvals'] else '○'} {name}" for i,name in enumerate(STEPS)))
-st.caption(f'STEP {stage+1} OF 7')
+st.markdown(
+    f'<div class="qpcr-active-step"><span class="qpcr-step-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 39h32M12 36V10m0 26h28" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m15 31 7-8 6 3 9-13" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="31" r="2.5" fill="currentColor"/><circle cx="22" cy="23" r="2.5" fill="currentColor"/><circle cx="28" cy="26" r="2.5" fill="currentColor"/><circle cx="37" cy="13" r="2.5" fill="currentColor"/></svg></span>'
+    f'<span>Step {stage + 1} of {len(STEPS)}</span>'
+    f'<progress aria-label="Analysis progress" value="{stage + 1}" max="{len(STEPS)}"></progress></div>',
+    unsafe_allow_html=True,
+)
 st.title(STEPS[stage])
 if run.get('practice'):
     st.info('Practice experiment · fictional observations for learning the workflow.')
@@ -152,21 +176,21 @@ if stage == 0:
     left,right = st.columns([3,1])
     with left:
         files = st.file_uploader('Instrument Results or well tables', type=['csv','tsv','txt','xlsx'], accept_multiple_files=True)
-        if st.button('Preview files', disabled=not files):
+        if st.button('Preview files', icon=':material/preview:', disabled=not files):
             try:
                 import_data([(f.name, f.getvalue()) for f in files])
             except (ValueError, UnicodeError, pd.errors.ParserError) as exc:
                 st.error(f'Could not read the table: {exc}')
     with right:
         st.write('Try the full workflow')
-        if st.button('Open practice experiment'):
+        if st.button('Open practice experiment', icon=':material/science:'):
             example = practice_data()
             value = fresh_run(run)
             value.update(name='Practice · target expression', practice=True, raw=records(example), sources=[source_record('practice.csv',example.to_csv(index=False).encode(),'Fictional example')])
             replace_run(value)
     with st.expander('Paste a CSV or tab-separated table'):
         pasted = st.text_area('Table with header row')
-        if st.button('Preview pasted table', disabled=not pasted.strip()):
+        if st.button('Preview pasted table', icon=':material/preview:', disabled=not pasted.strip()):
             try:
                 import_data([('Pasted plate.tsv',pasted.encode())])
             except (ValueError, pd.errors.ParserError) as exc:
@@ -215,7 +239,7 @@ elif stage == 1:
                     joined = wells[on].drop_duplicates().merge(info,on=on,how='left',indicator=True)
                     unmatched = int((joined['_merge'] == 'left_only').sum())
                     st.caption(f'{len(joined)-unmatched} mapped identities; {unmatched} without a matching record.')
-                    if st.button('Apply sample information'):
+                    if st.button('Apply sample information', icon=':material/check:'):
                         lookup = info.set_index(on)
                         for index,row in wells.iterrows():
                             token = tuple(row[c] for c in on) if len(on)>1 else row[on[0]]
@@ -287,7 +311,7 @@ elif stage == 3:
             st.warning('Saved presets could not be read; the current experiment is preserved.')
         names = ['Meghamsh — reviewed qPCR','Legacy — 256, fourfold']+list(presets)
         name = st.selectbox('Preset',names)
-        if st.button('Apply preset settings'):
+        if st.button('Apply preset settings', icon=':material/tune:'):
             selected = presets.get(name,{}).get('settings',{'top':256. if name.startswith('Legacy') else 16384.,'factor':4.,'threshold':.75})
             settings.update(selected,preset=name)
             apply({'settings':settings,'standards':preserve_standard_decisions(records(make_standard_map(wells,top=settings['top'],factor=settings['factor'])),run['standards'],preserve_concentrations=False)},2,approve=False)
@@ -393,7 +417,7 @@ elif stage == 3:
                 st.caption(f'Curve graph unavailable: {exc}')
     with st.expander('Save these defaults as a named preset'):
         preset_name = st.text_input('Preset name')
-        if st.button('Save preset'):
+        if st.button('Save preset', icon=':material/save:'):
             try:
                 save_preset(preset_name,settings,run['graph'])
                 st.success('Preset saved. Sample maps, references, calibrators and review approvals are not inherited by new experiments.')
@@ -406,7 +430,7 @@ elif stage == 4:
     st.write('Compare both methods at the biological-sample level. Missing requirements and range flags stay beside the results.')
     if not ready:
         st.warning('Confirm the column map, sample identities, well review and methods before calculating results.')
-    if st.button('Calculate reviewed results',type='primary',disabled=not ready):
+    if st.button('Calculate reviewed results',type='primary',icon=':material/functions:',disabled=not ready):
         try:
             s = run['settings']
             calculated = analyze_reference_sets(frame('wells'), frame('standards'), s)
@@ -435,7 +459,7 @@ elif stage == 4:
                 with st.expander(name.title()):
                     table = rows_for_reference_set(tables[name], results_set) if name == 'issues' else tables[name]
                     st.dataframe(table, hide_index=True, width='stretch')
-        if st.button('Continue to graphs and statistics'):
+        if st.button('Continue to graphs and statistics', icon=':material/show_chart:'):
             apply({'graph':dict(run['graph'], referenceSetId=results_set)},5,5,approve=False)
 
 elif stage == 5:
@@ -584,7 +608,7 @@ else:
                 st.caption(str(exc))
             else:
                 report_set = next(item for item in reference_sets(run['settings']) if item['id'] == run['graph'].get('referenceSetId', DEFAULT_REFERENCE_SET))
-                st.download_button('Download selected-results PDF report', report, f'qpcr-report-{reference_file_tag(report_set)}.pdf', 'application/pdf')
+                st.download_button('Download selected-results PDF report', report, f'qpcr-report-{reference_file_tag(report_set)}.pdf', 'application/pdf', icon=':material/download:')
         table_format = st.radio('Sample table format',['CSV','TSV'],horizontal=True)
         detailed = st.checkbox('Include detailed wells, curves and review material',value=True)
         selected = {k:v for k,v in tables.items() if detailed or k in ['standard_results','ddcq_results']}
@@ -625,7 +649,7 @@ else:
             st.caption('Editable assay sheets and a compact normalised sheet. Original source values remain below each review table. Excel edits do not change the saved app experiment. Open the experiment package to continue here. To bring spreadsheet edits back, export a reviewed flat well table and confirm its mappings again.')
         else:
             workbook = excel_results(selected,dict(run['settings'],statistics=run['statistics'],graph=run['graph'],revision=run['revision'],runId=run['runId']))
-        st.download_button('Download Excel review workbook',workbook,workbook_filename,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        st.download_button('Download Excel review workbook',workbook,workbook_filename,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',icon=':material/download:')
         for name,table in selected.items():
             if not table.empty:
                 csv_download(f'Download {name.replace("_"," ")}',table,f'{name}.{table_format.lower()}',sep=',' if table_format=='CSV' else '\t')
