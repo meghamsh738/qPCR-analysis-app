@@ -29,10 +29,7 @@ h1 { letter-spacing: -.035em; }
 .stButton > button[kind="primary"], .stDownloadButton > button[kind="primary"] { background: var(--qpcr-accent); border-color: var(--qpcr-accent); }
 .stButton > button[kind="primary"]:hover { background: #4f3675; border-color: #4f3675; }
 .stProgress > div > div > div > div { background: linear-gradient(90deg, #664a91, #ad87d2); }
-.qpcr-active-step { display: flex; align-items: center; gap: .7rem; margin: 0 0 .4rem; color: #524964; font-size: .8rem; font-weight: 600; }
-.qpcr-step-icon { display: inline-flex; width: 18px; height: 18px; color: var(--qpcr-accent); }
-.qpcr-step-icon svg { width: 100%; height: 100%; }
-.qpcr-active-step progress { width: min(240px, 38vw); height: 5px; accent-color: var(--qpcr-accent); }
+.qpcr-active-step { min-height: 1.25rem; margin: 0 0 .4rem; padding-left: .6rem; border-left: 3px solid var(--qpcr-accent); color: #524964; font-size: .8rem; font-weight: 600; }
 [data-testid="stSidebar"][aria-expanded="false"] { visibility: hidden; }
 button[data-testid="stExpandSidebarButton"] { width: auto !important; gap: 4px; padding-right: 8px; }
 button[data-testid="stExpandSidebarButton"]::after { content: "Steps"; font-size: .85rem; }
@@ -117,7 +114,12 @@ with st.sidebar:
     st.caption('EASYLAB NEXT · SEPARATE WORKSPACE')
     st.title('qPCR Analysis')
     st.caption(f"{run['name']} · revision {run['revision']}")
-    st.radio('Analysis steps', STEPS, key='step', format_func=lambda s: f'{STEPS.index(s)+1}. {s}')
+    st.radio(
+        'Analysis steps',
+        STEPS,
+        key='step',
+        format_func=lambda s: f'{STEPS.index(s)+1}. {"✓" if str(STEPS.index(s)) in run["approvals"] else "○"} {s}',
+    )
     a,b = st.columns(2)
     if a.button('Undo', disabled=not st.session_state.undo, width='stretch'):
         st.session_state.run = st.session_state.undo.pop()
@@ -162,9 +164,7 @@ with st.sidebar:
 
 stage = STEPS.index(st.session_state.step)
 st.markdown(
-    f'<div class="qpcr-active-step"><span class="qpcr-step-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 39h32M12 36V10m0 26h28" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m15 31 7-8 6 3 9-13" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="31" r="2.5" fill="currentColor"/><circle cx="22" cy="23" r="2.5" fill="currentColor"/><circle cx="28" cy="26" r="2.5" fill="currentColor"/><circle cx="37" cy="13" r="2.5" fill="currentColor"/></svg></span>'
-    f'<span>Step {stage + 1} of {len(STEPS)}</span>'
-    f'<progress aria-label="Analysis progress" value="{stage + 1}" max="{len(STEPS)}"></progress></div>',
+    f'<div class="qpcr-active-step" role="status">Step {stage + 1} of {len(STEPS)} · {STEPS[stage]}</div>',
     unsafe_allow_html=True,
 )
 st.title(STEPS[stage])
