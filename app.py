@@ -30,6 +30,10 @@ h1 { letter-spacing: -.035em; }
 .stButton > button[kind="primary"]:hover { background: #4f3675; border-color: #4f3675; }
 .stProgress > div > div > div > div { background: linear-gradient(90deg, #664a91, #ad87d2); }
 .qpcr-active-step { min-height: 1.25rem; margin: 0 0 .4rem; padding-left: .6rem; border-left: 3px solid var(--qpcr-accent); color: #524964; font-size: .8rem; font-weight: 600; }
+.st-key-practice_open { --qpcr-action-art: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M9%202h6M10%202v7l-4.5%208.2A2.9%202.9%200%200%200%208.1%2022h7.8a2.9%202.9%200%200%200%202.6-4.8L14%209V2m-6.8%2014h9.6%22%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E"); }
+.st-key-practice_calculate { --qpcr-action-art: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%2216%22%20height%3D%2220%22%20rx%3D%222%22%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%221.8%22%2F%3E%3Cpath%20d%3D%22M8%207h8M8%2012h.1m3.9%200h.1m3.9%200h.1M8%2016h.1m3.9%200h.1m3.9%200h.1%22%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E"); }
+.st-key-practice_graphs { --qpcr-action-art: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M3%2020h18M5%2018V4m0%2012%204-5%203%202%205-7%22%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ccircle%20cx%3D%229%22%20cy%3D%2211%22%20r%3D%221%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2213%22%20r%3D%221%22%20fill%3D%22white%22%2F%3E%3C%2Fsvg%3E"); }
+.st-key-practice_open button::before, .st-key-practice_calculate button::before, .st-key-practice_graphs button::before { content: ""; display: inline-block; flex: 0 0 1.05rem; width: 1.05rem; height: 1.05rem; margin-right: .45rem; background-color: currentColor; -webkit-mask-image: var(--qpcr-action-art); -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; -webkit-mask-size: contain; mask-image: var(--qpcr-action-art); mask-repeat: no-repeat; mask-position: center; mask-size: contain; }
 [data-testid="stSidebar"][aria-expanded="false"] { visibility: hidden; }
 button[data-testid="stExpandSidebarButton"] { width: auto !important; gap: 4px; padding-right: 8px; }
 button[data-testid="stExpandSidebarButton"]::after { content: "Steps"; font-size: .85rem; }
@@ -164,7 +168,7 @@ with st.sidebar:
 
 stage = STEPS.index(st.session_state.step)
 st.markdown(
-    f'<div class="qpcr-active-step" role="status">Step {stage + 1} of {len(STEPS)} · {STEPS[stage]}</div>',
+    f'<div class="qpcr-active-step" data-step="{stage + 1}" role="status">Step {stage + 1} of {len(STEPS)} · {STEPS[stage]}</div>',
     unsafe_allow_html=True,
 )
 st.title(STEPS[stage])
@@ -183,7 +187,7 @@ if stage == 0:
                 st.error(f'Could not read the table: {exc}')
     with right:
         st.write('Try the full workflow')
-        if st.button('Open practice experiment', icon=':material/science:'):
+        if st.button('Open practice experiment', key='practice_open'):
             example = practice_data()
             value = fresh_run(run)
             value.update(name='Practice · target expression', practice=True, raw=records(example), sources=[source_record('practice.csv',example.to_csv(index=False).encode(),'Fictional example')])
@@ -430,7 +434,7 @@ elif stage == 4:
     st.write('Compare both methods at the biological-sample level. Missing requirements and range flags stay beside the results.')
     if not ready:
         st.warning('Confirm the column map, sample identities, well review and methods before calculating results.')
-    if st.button('Calculate reviewed results',type='primary',icon=':material/functions:',disabled=not ready):
+    if st.button('Calculate reviewed results',type='primary',key='practice_calculate',disabled=not ready):
         try:
             s = run['settings']
             calculated = analyze_reference_sets(frame('wells'), frame('standards'), s)
@@ -459,7 +463,7 @@ elif stage == 4:
                 with st.expander(name.title()):
                     table = rows_for_reference_set(tables[name], results_set) if name == 'issues' else tables[name]
                     st.dataframe(table, hide_index=True, width='stretch')
-        if st.button('Continue to graphs and statistics', icon=':material/show_chart:'):
+        if st.button('Continue to graphs and statistics', key='practice_graphs'):
             apply({'graph':dict(run['graph'], referenceSetId=results_set)},5,5,approve=False)
 
 elif stage == 5:
