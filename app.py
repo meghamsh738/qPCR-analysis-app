@@ -122,8 +122,10 @@ with st.sidebar:
         'Analysis steps',
         STEPS,
         key='step',
-        format_func=lambda s: f'{STEPS.index(s)+1}. {"✓" if str(STEPS.index(s)) in run["approvals"] else "○"} {s}',
+        format_func=lambda s: f'{STEPS.index(s)+1}. {s}',
     )
+    approved_steps = [name for index, name in enumerate(STEPS) if str(index) in run['approvals']]
+    st.caption('Approved steps: ' + ' · '.join(approved_steps) if approved_steps else 'No steps approved yet.')
     a,b = st.columns(2)
     if a.button('Undo', disabled=not st.session_state.undo, width='stretch'):
         st.session_state.run = st.session_state.undo.pop()
