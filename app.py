@@ -4,6 +4,7 @@ import copy
 import itertools
 import json
 import re
+from html import escape
 from uuid import uuid4
 from pathlib import Path
 import pandas as pd
@@ -18,18 +19,69 @@ from qpcr_graphs import result_figure, static_figure, curve_figure, PALETTE, ana
 
 st.set_page_config(page_title='EasyLab Next · qPCR', page_icon='🧬', layout='wide')
 st.markdown('''<style>
-:root { --qpcr-accent: #664a91; --qpcr-accent-soft: rgba(102, 74, 145, .11); --qpcr-accent-border: rgba(102, 74, 145, .28); }
-.block-container { max-width: 1320px; padding-top: 3.4rem; padding-bottom: 3rem; }
-h1 { letter-spacing: -.035em; }
-[data-testid="stSidebar"] { background: linear-gradient(180deg, #f2eef8, #faf9fc 58%); }
+@font-face { font-family: "EasyLab Sans"; src: url("app/static/SpaceGrotesk-VariableFont_wght.ttf"); }
+:root {
+  --qpcr-ink: #142e2c;
+  --qpcr-muted: #5a6e67;
+  --qpcr-paper: #fafaf6;
+  --qpcr-surface: #fffef9;
+  --qpcr-line: #d7dfd8;
+  --qpcr-pine: #103d3b;
+  --qpcr-accent: #076453;
+  --qpcr-leaf: #bbed99;
+  --qpcr-accent-soft: rgba(7, 100, 83, .09);
+  --qpcr-accent-border: rgba(7, 100, 83, .26);
+}
+.stApp { color: var(--qpcr-ink); background: var(--qpcr-paper); }
+header[data-testid="stHeader"], [data-testid="stToolbar"], #MainMenu, footer { display: none !important; }
+.block-container { max-width: 1420px; padding: 2rem clamp(1.25rem, 3.4vw, 3.8rem) 4rem; }
+.block-container > div { gap: .75rem; }
+h1, h2 { color: var(--qpcr-ink); letter-spacing: -.04em; }
+h1, .stApp h1 { margin: -.25rem 0 .4rem; font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif !important; font-size: clamp(2.7rem, 4vw, 4.7rem); font-weight: 400 !important; line-height: .96; }
+h2 { font-size: 1.35rem; }
+h3 { color: var(--qpcr-ink); letter-spacing: -.018em; }
+p { color: #40564f; }
+[data-testid="stSidebar"] { background: var(--qpcr-pine); border-right: 0; color: #f7fbef; }
+[data-testid="stSidebar"] * { color: inherit; }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stSidebar"] .stCaption { color: #b8d2c8 !important; }
+[data-testid="stSidebar"] h1 { margin-top: .25rem; color: #fff; font-family: "Iowan Old Style", Georgia, serif; font-size: 2rem; }
+[data-testid="stSidebar"] [role="radiogroup"] label { min-height: 2.45rem; margin: .15rem 0; padding: .35rem .55rem; border-radius: .55rem; }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) { color: #113d35; background: var(--qpcr-leaf); font-weight: 650; }
+[data-testid="stSidebar"] button { color: #173c36; background: #f8faf4; border-color: #ffffff55; }
+[data-testid="stSidebar"] [data-testid="stExpander"] { border-color: #ffffff26; background: #ffffff08; }
 .stCaption { line-height: 1.5; }
-.stButton > button, .stDownloadButton > button { border-radius: 8px; transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.stButton > button, .stDownloadButton > button { min-height: 2.6rem; border-radius: 8px; transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
 .stButton > button:active, .stDownloadButton > button:active { transform: translateY(1px); }
 .stButton > button:focus-visible, .stDownloadButton > button:focus-visible { outline: 3px solid var(--qpcr-accent-border); outline-offset: 2px; }
 .stButton > button[kind="primary"], .stDownloadButton > button[kind="primary"] { background: var(--qpcr-accent); border-color: var(--qpcr-accent); }
-.stButton > button[kind="primary"]:hover { background: #4f3675; border-color: #4f3675; }
-.stProgress > div > div > div > div { background: linear-gradient(90deg, #664a91, #ad87d2); }
-.qpcr-active-step { min-height: 1.25rem; margin: 0 0 .4rem; padding-left: .6rem; border-left: 3px solid var(--qpcr-accent); color: #524964; font-size: .8rem; font-weight: 600; }
+.stButton > button[kind="primary"]:hover { background: #034e42; border-color: #034e42; }
+.stButton > button:disabled, .stButton > button:disabled:hover { color: #71847d; background: #edf1eb; border-color: #d7dfd8; opacity: 1; }
+.stProgress > div > div > div > div { background: linear-gradient(90deg, #076453, #92cc83); }
+.qpcr-stage-hero { position: relative; margin: 0 0 .75rem; padding: 1.25rem 1.4rem 1.2rem 6.4rem; overflow: hidden; border: 1px solid #c7d8cb; border-radius: 1.1rem; background: linear-gradient(105deg,#e2f0e2,#f8f6e8); }
+.qpcr-stage-hero::before { position: absolute; inset: .6rem auto .6rem 1rem; width: 4.6rem; content: ""; border-radius: .85rem; background: #103d3b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'%3E%3Cg fill='none' stroke='%23bbed99' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M34 14h22M38 15v20L20 65c-3 6 1 11 8 11h34c7 0 11-5 8-11L52 35V15'/%3E%3Cpath d='M27 57c12-5 21 5 35 0'/%3E%3C/g%3E%3Ccircle cx='43' cy='64' r='4' fill='%23bbed99'/%3E%3Ccircle cx='53' cy='69' r='2.5' fill='%23bbed99'/%3E%3C/svg%3E") center/78% no-repeat; box-shadow: 0 8px 18px #103d3b22; }
+.qpcr-stage-kicker { color: #076453; font-size: .72rem; font-weight: 720; letter-spacing: .14em; text-transform: uppercase; }
+.qpcr-stage-copy { max-width: 72ch; margin-top: .25rem; color: #40564f; font-size: 1rem; line-height: 1.5; }
+.qpcr-run-strip { display: flex; flex-wrap: wrap; gap: .5rem; margin: .1rem 0 1.2rem; }
+.qpcr-run-chip { padding: .38rem .72rem; border: 1px solid #cfdbd1; border-radius: 999px; background: #fffef9; color: #40564f; font-size: .78rem; }
+.qpcr-run-chip strong { color: #123d36; }
+.qpcr-stage-insights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; margin: .25rem 0 1.15rem; }
+.qpcr-insight { min-height: 5.2rem; padding: .8rem .9rem; border: 1px solid #d5dfd7; border-radius: .8rem; background: #fffef9; box-shadow: 0 8px 24px #103d3b08; }
+.qpcr-insight-label { color: #687d75; font-size: .68rem; font-weight: 720; letter-spacing: .11em; text-transform: uppercase; }
+.qpcr-insight-value { margin-top: .22rem; overflow: hidden; color: #153d37; font-family: "Iowan Old Style", Georgia, serif; font-size: 1.55rem; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+.qpcr-method-notes { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; margin: .2rem 0 1rem; }
+.qpcr-method-note { padding: .85rem 1rem; border-left: 4px solid #91c985; border-radius: 0 .75rem .75rem 0; background: #eef5e9; color: #40564f; }
+.qpcr-method-note strong { display: block; margin-bottom: .15rem; color: #123d36; }
+.st-key-qpcr_import_guide { min-height: 13.5rem; padding: 1.2rem 1.25rem .4rem; border: 1px solid #cbd9ce; border-radius: 1rem; background: #fffef9; box-shadow: 0 12px 32px #103d3b0b; }
+.st-key-qpcr_import_guide::before { display: block; content: "Instrument file"; margin-bottom: .15rem; color: #076453; font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.st-key-qpcr_practice_card { min-height: 13.5rem; padding: 1.2rem 1.15rem .4rem; border-radius: 1rem; color: #eef9f4; background-color: #123f3c; background-image: linear-gradient(#b1ecc90b 1px,transparent 1px),linear-gradient(90deg,#b1ecc90b 1px,transparent 1px); background-size: 24px 24px; }
+.st-key-qpcr_practice_card p, .st-key-qpcr_practice_card h3, .st-key-qpcr_practice_card [data-testid="stMarkdownContainer"] { color: #f0faf4; }
+.st-key-qpcr_practice_card::before { display: block; width: 4.4rem; height: 4.4rem; margin-bottom: .45rem; content: ""; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'%3E%3Crect x='14' y='16' width='62' height='58' rx='8' fill='%23dff0e5' stroke='%23bbed99' stroke-width='3'/%3E%3Cg fill='%23076453'%3E%3Ccircle cx='30' cy='32' r='4'/%3E%3Ccircle cx='45' cy='32' r='4'/%3E%3Ccircle cx='60' cy='32' r='4'/%3E%3Ccircle cx='30' cy='47' r='4'/%3E%3Ccircle cx='45' cy='47' r='4'/%3E%3Ccircle cx='60' cy='47' r='4'/%3E%3Ccircle cx='30' cy='62' r='4'/%3E%3Ccircle cx='45' cy='62' r='4'/%3E%3Ccircle cx='60' cy='62' r='4'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat; }
+.st-key-qpcr_practice_card .stButton > button { color: #103d3b; background: var(--qpcr-leaf); border-color: var(--qpcr-leaf); font-weight: 650; }
+[data-testid="stForm"], [data-testid="stExpander"] { border-color: #d4ddd5; border-radius: .85rem; background: #fffef9; }
+[data-testid="stDataFrame"], [data-testid="stDataEditor"] { overflow: hidden; border: 1px solid #d5dfd7; border-radius: .75rem; }
+[data-testid="stMetric"] { padding: .85rem; border: 1px solid #d5dfd7; border-radius: .75rem; background: #fffef9; }
+.stAlert { border-radius: .75rem; }
 .st-key-practice_open { --qpcr-action-art: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M9%202h6M10%202v7l-4.5%208.2A2.9%202.9%200%200%200%208.1%2022h7.8a2.9%202.9%200%200%200%202.6-4.8L14%209V2m-6.8%2014h9.6%22%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E"); }
 .st-key-practice_calculate { --qpcr-action-art: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%2216%22%20height%3D%2220%22%20rx%3D%222%22%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%221.8%22%2F%3E%3Cpath%20d%3D%22M8%207h8M8%2012h.1m3.9%200h.1m3.9%200h.1M8%2016h.1m3.9%200h.1m3.9%200h.1%22%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E"); }
 .st-key-practice_graphs { --qpcr-action-art: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M3%2020h18M5%2018V4m0%2012%204-5%203%202%205-7%22%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ccircle%20cx%3D%229%22%20cy%3D%2211%22%20r%3D%221%22%20fill%3D%22white%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2213%22%20r%3D%221%22%20fill%3D%22white%22%2F%3E%3C%2Fsvg%3E"); }
@@ -37,6 +89,14 @@ h1 { letter-spacing: -.035em; }
 [data-testid="stSidebar"][aria-expanded="false"] { visibility: hidden; }
 button[data-testid="stExpandSidebarButton"] { width: auto !important; gap: 4px; padding-right: 8px; }
 button[data-testid="stExpandSidebarButton"]::after { content: "Steps"; font-size: .85rem; }
+@media (max-width: 900px) {
+  .block-container { padding: 1.25rem 1rem 3rem; }
+  .qpcr-stage-hero { padding: 1rem 1rem 1rem 5.2rem; }
+  .qpcr-stage-hero::before { inset: .65rem auto .65rem .65rem; width: 3.8rem; }
+  h1 { font-size: 2.6rem; }
+  .qpcr-stage-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qpcr-method-notes { grid-template-columns: 1fr; }
+}
 @media (prefers-reduced-motion: reduce) { .stButton > button, .stDownloadButton > button { transition: none; } }
 </style>''', unsafe_allow_html=True)
 try:
@@ -169,39 +229,133 @@ with st.sidebar:
     st.caption('Practice data are fictional. Originals are kept inside each saved experiment package.')
 
 stage = STEPS.index(st.session_state.step)
+STAGE_DESCRIPTIONS = [
+    'Bring in instrument results and make the column meanings explicit before any calculation begins.',
+    'Give every biological sample a stable identity across plates, assays and experimental groups.',
+    'Inspect technical wells one by one. Measurements stay visible even when you exclude them.',
+    'Choose standards, reference sets and calibrators, then record the assumptions you accept.',
+    'Calculate both supported methods and review eligibility at the biological-sample level.',
+    'Build the figure and statistical comparison around one clearly named biological endpoint.',
+    'Save a reopenable experiment and export the reviewed results with their decisions attached.',
+]
 st.markdown(
-    f'<div class="qpcr-active-step" data-step="{stage + 1}" role="status">Step {stage + 1} of {len(STEPS)} · {STEPS[stage]}</div>',
+    f'''<section class="qpcr-stage-hero" aria-label="Current analysis step">
+      <div class="qpcr-stage-kicker" data-step="{stage + 1}" role="status">Step {stage + 1} of {len(STEPS)} · reviewed workflow</div>
+      <div class="qpcr-stage-copy">{STAGE_DESCRIPTIONS[stage]}</div>
+    </section>
+    <div class="qpcr-run-strip" aria-label="Experiment status">
+      <span class="qpcr-run-chip"><strong>{escape(str(run['name']))}</strong></span>
+      <span class="qpcr-run-chip">Revision <strong>{run['revision']}</strong></span>
+      <span class="qpcr-run-chip"><strong>{len(run.get('sources', []))}</strong> source file{'s' if len(run.get('sources', [])) != 1 else ''}</span>
+      <span class="qpcr-run-chip"><strong>{len(run.get('wells', []))}</strong> reviewed well{'s' if len(run.get('wells', [])) != 1 else ''}</span>
+    </div>''',
     unsafe_allow_html=True,
 )
 st.title(STEPS[stage])
 if run.get('practice'):
     st.info('Practice experiment · fictional observations for learning the workflow.')
 
+if stage > 0:
+    wells_overview = frame('wells')
+    settings_overview = run.get('settings', {})
+    results_overview = result_tables()
+    if stage == 1:
+        insight_items = [
+            ('Biological identities', wells_overview.get('SampleId', pd.Series(dtype=str)).replace('', pd.NA).nunique()),
+            ('Plates', wells_overview.get('Plate', pd.Series(dtype=str)).nunique()),
+            ('Assays', wells_overview.get('Gene', pd.Series(dtype=str)).nunique()),
+            ('Groups', wells_overview.get('Group', pd.Series(dtype=str)).replace('', pd.NA).nunique()),
+        ]
+    elif stage == 2:
+        kept = wells_overview.get('Keep', pd.Series(dtype=bool)).fillna(False).astype(bool)
+        issues = wells_overview.get('Issue', pd.Series(dtype=str)).fillna('').str.strip()
+        cq_status = wells_overview.get('CqStatus', pd.Series(dtype=str)).fillna('')
+        insight_items = [
+            ('Wells to review', len(wells_overview)),
+            ('Retained', int(kept.sum())),
+            ('Needs attention', int(issues.ne('').sum())),
+            ('Undetermined', int(cq_status.str.contains('undetermined', case=False).sum())),
+        ]
+    elif stage == 3:
+        insight_items = [
+            ('Standard levels', len(frame('standards'))),
+            ('Reference sets', len(reference_sets(settings_overview))),
+            ('Calibrators', len(settings_overview.get('calibrators', []))),
+            ('Target assays', len(settings_overview.get('target_assays', [])) or 'Choose below'),
+        ]
+    elif stage == 4:
+        standard_results = results_overview.get('standard_results', pd.DataFrame())
+        ddcq_results = results_overview.get('ddcq_results', pd.DataFrame())
+        insight_items = [
+            ('Reviewed wells', len(wells_overview)),
+            ('Standard-curve endpoints', len(standard_results)),
+            ('Delta-delta Cq endpoints', len(ddcq_results)),
+            ('Methods ready', int(not standard_results.empty) + int(not ddcq_results.empty)),
+        ]
+    elif stage == 5:
+        graph_overview = run.get('graph', {})
+        insight_items = [
+            ('Reference sets', len(reference_sets(settings_overview))),
+            ('Current method', graph_overview.get('method', 'Choose below')),
+            ('Scale', graph_overview.get('scale', 'Linear')),
+            ('Biological wells', int(wells_overview.get('Type', pd.Series(dtype=str)).eq('Sample').sum())),
+        ]
+    else:
+        insight_items = [
+            ('Revision', run.get('revision', 0)),
+            ('Source files', len(run.get('sources', []))),
+            ('Reviewed wells', len(wells_overview)),
+            ('Result tables', len(results_overview)),
+        ]
+    st.markdown(
+        '<section class="qpcr-stage-insights" aria-label="Current step summary">' + ''.join(
+            f'<div class="qpcr-insight"><div class="qpcr-insight-label">{escape(str(label))}</div>'
+            f'<div class="qpcr-insight-value">{escape(str(value))}</div></div>'
+            for label, value in insight_items
+        ) + '</section>',
+        unsafe_allow_html=True,
+    )
+
+if stage == 3:
+    st.markdown(
+        '''<section class="qpcr-method-notes" aria-label="Supported normalization methods">
+          <div class="qpcr-method-note"><strong>Standard curve</strong>Uses the fitted quantity for each assay, then normalizes the target to the chosen reference set.</div>
+          <div class="qpcr-method-note"><strong>Delta-delta Cq</strong>Compares calibrated Cq differences and requires an explicit efficiency assumption.</div>
+        </section>''',
+        unsafe_allow_html=True,
+    )
+
 if stage == 0:
-    st.write('Bring in the instrument export, then check which columns describe each well. Every row stays available for review.')
-    left,right = st.columns([3,1])
-    with left:
-        files = st.file_uploader('Instrument Results or well tables', type=['csv','tsv','txt','xlsx'], accept_multiple_files=True)
-        if st.button('Preview files', icon=':material/preview:', disabled=not files):
-            try:
-                import_data([(f.name, f.getvalue()) for f in files])
-            except (ValueError, UnicodeError, pd.errors.ParserError) as exc:
-                st.error(f'Could not read the table: {exc}')
-    with right:
-        st.write('Try the full workflow')
-        if st.button('Open practice experiment', key='practice_open'):
-            example = practice_data()
-            value = fresh_run(run)
-            value.update(name='Practice · target expression', practice=True, raw=records(example), sources=[source_record('practice.csv',example.to_csv(index=False).encode(),'Fictional example')])
-            replace_run(value)
-    with st.expander('Paste a CSV or tab-separated table'):
-        pasted = st.text_area('Table with header row')
-        if st.button('Preview pasted table', icon=':material/preview:', disabled=not pasted.strip()):
-            try:
-                import_data([('Pasted plate.tsv',pasted.encode())])
-            except (ValueError, pd.errors.ParserError) as exc:
-                st.error(str(exc))
     raw = frame('raw')
+    st.write('Bring in the instrument export, then check which columns describe each well. Every row stays available for review.')
+    if raw.empty:
+        left,right = st.columns([3,1])
+        with left:
+            with st.container(key='qpcr_import_guide'):
+                st.markdown('### Add instrument results')
+                st.caption('CSV, TSV, text or Excel well tables. You can combine plates when each file has a different name.')
+                files = st.file_uploader('Instrument Results or well tables', type=['csv','tsv','txt','xlsx'], accept_multiple_files=True)
+                if st.button('Preview files', icon=':material/preview:', disabled=not files):
+                    try:
+                        import_data([(f.name, f.getvalue()) for f in files])
+                    except (ValueError, UnicodeError, pd.errors.ParserError) as exc:
+                        st.error(f'Could not read the table: {exc}')
+        with right:
+            with st.container(key='qpcr_practice_card'):
+                st.markdown('### Learn with a plate')
+                st.caption('Open a fictional experiment and follow the complete review, calculation and export sequence.')
+                if st.button('Open practice experiment', key='practice_open'):
+                    example = practice_data()
+                    value = fresh_run(run)
+                    value.update(name='Practice · target expression', practice=True, raw=records(example), sources=[source_record('practice.csv',example.to_csv(index=False).encode(),'Fictional example')])
+                    replace_run(value)
+        with st.expander('Paste a CSV or tab-separated table'):
+            pasted = st.text_area('Table with header row')
+            if st.button('Preview pasted table', icon=':material/preview:', disabled=not pasted.strip()):
+                try:
+                    import_data([('Pasted plate.tsv',pasted.encode())])
+                except (ValueError, pd.errors.ParserError) as exc:
+                    st.error(str(exc))
     if not raw.empty:
         st.subheader(f'{len(raw)} imported rows')
         st.dataframe(raw, hide_index=True, width='stretch')
