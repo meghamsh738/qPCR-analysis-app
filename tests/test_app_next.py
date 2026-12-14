@@ -110,3 +110,22 @@ def test_two_reference_sets_select_the_graph_and_open_export(monkeypatch, tmp_pa
     clean(at)
     field(at.selectbox, 'Reference set for the review workbook').set_value(second).run()
     clean(at)
+
+
+def test_suite_step_marker_follows_review(tmp_path, monkeypatch):
+    """Shortcuts and lessons share the live step, not sidebar/help text."""
+    monkeypatch.setenv('EASYLAB_RUNTIME_ROOT', str(tmp_path / 'next'))
+    monkeypatch.setenv('MPLCONFIGDIR', str(tmp_path / 'mpl'))
+    for key in ['EASYLAB_DATA_PATH', 'EASYLAB_SETTINGS_PATH', 'EASYLAB_EXPORTS_PATH']:
+        monkeypatch.delenv(key, raising=False)
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    for previous, expected in [(None, 1), ('Open practice experiment', 1),
+                               ('Confirm columns', 2), ('Confirm sample map', 3),
+                               ('Confirm well review', 4)]:
+        if previous:
+            button(at, previous).click().run()
+            at = fresh_page(at)
+        clean(at)
+        active = [item.value for item in at.markdown if 'qpcr-active-step' in item.value]
+        assert len(active) == 1
+        assert f'data-step="{expected}"' in active[0]

@@ -260,7 +260,7 @@ STAGE_DESCRIPTIONS = [
 ]
 st.markdown(
     f'''<section class="qpcr-stage-hero" aria-label="Current analysis step">
-      <div class="qpcr-stage-kicker" data-step="{stage + 1}" role="status">Step {stage + 1} of {len(STEPS)} · reviewed workflow</div>
+      <div class="qpcr-stage-kicker qpcr-active-step" data-step="{stage + 1}" role="status">Step {stage + 1} of {len(STEPS)} · reviewed workflow</div>
       <div class="qpcr-stage-copy">{STAGE_DESCRIPTIONS[stage]}</div>
     </section>
     <div class="qpcr-run-strip" aria-label="Experiment status">
