@@ -168,6 +168,9 @@ h2 { font-size:1.25rem; font-weight:650; } h3 { font-size:1.02rem; font-weight:6
 .qpcr-run-header strong { color:var(--ink); font-size:1.1rem; letter-spacing:-.02em; }
 .qpcr-run-header span { color:var(--muted); font-size:.77rem; }
 .qpcr-practice-pill { display:inline-flex; margin:.25rem 0 .35rem; padding:.3rem .6rem; border:1px solid #d6defd; border-radius:999px; color:#344a9b; background:#f3f5ff; font-size:.75rem; font-weight:580; }\n.qpcr-inspector { padding:.25rem .25rem 0 .9rem; border-left:1px solid var(--line); }
+.qpcr-graph-heading { display:flex; flex-wrap:wrap; align-items:center; gap: .45rem .85rem; margin:.6rem 0 .1rem; }
+.qpcr-graph-heading h1 { margin:0; padding:0; font-size:1.75rem; line-height:1.25; }
+.qpcr-graph-heading .qpcr-practice-pill { margin:0; }
 .qpcr-inspector-title { margin:.1rem 0 .8rem; color:var(--ink); font-size:1.05rem; font-weight:680; }
 .qpcr-inspector-section { margin:1rem 0 .55rem; padding-top:.7rem; border-top:1px solid var(--line); color:var(--ink); font-size:.9rem; font-weight:660; }
 .qpcr-sample-value { color:var(--ink); font-size:1.65rem; font-weight:680; letter-spacing:-.04em; }
@@ -329,16 +332,24 @@ STAGE_DESCRIPTIONS = [
     'Build the figure and statistical comparison around one clearly named biological endpoint.',
     'Save a reopenable experiment and export the reviewed results with their decisions attached.',
 ]
-st.markdown(
-    f'''<section class="qpcr-stage-hero" aria-label="Current analysis step">
-      <div class="qpcr-stage-kicker qpcr-active-step" data-step="{stage + 1}" role="status">Step {stage + 1} of {len(STEPS)} · reviewed workflow</div>
-      <div class="qpcr-stage-copy">{STAGE_DESCRIPTIONS[stage]}</div>
-    </section>''',
-    unsafe_allow_html=True,
-)
-st.title(STEPS[stage])
-if run.get('practice'):
-    st.markdown('<div class="qpcr-practice-pill" role="status">Practice experiment · fictional observations</div>', unsafe_allow_html=True)
+if stage == 5:
+    badge = '<span class="qpcr-practice-pill">Fictional practice data</span>' if run.get('practice') else ''
+    st.markdown(
+        f'''<div class="qpcr-graph-heading qpcr-active-step" data-step="6">
+          <h1>{escape(STEPS[stage])}</h1>{badge}
+        </div>''', unsafe_allow_html=True,
+    )
+else:
+    st.markdown(
+        f'''<section class="qpcr-stage-hero" aria-label="Current analysis step">
+          <div class="qpcr-stage-kicker qpcr-active-step" data-step="{stage + 1}" role="status">Step {stage + 1} of {len(STEPS)} · reviewed workflow</div>
+          <div class="qpcr-stage-copy">{STAGE_DESCRIPTIONS[stage]}</div>
+        </section>''',
+        unsafe_allow_html=True,
+    )
+    st.title(STEPS[stage])
+    if run.get('practice'):
+        st.markdown('<div class="qpcr-practice-pill" role="status">Practice experiment · fictional observations</div>', unsafe_allow_html=True)
 
 if stage > 0 and stage != 5:
     wells_overview = frame('wells')
@@ -712,7 +723,7 @@ elif stage == 5:
     if not tables:
         st.info('Calculate reviewed results first.')
         st.stop()
-    st.caption('Select a point to inspect its technical wells. Plot display settings do not change the underlying results or statistical tests.')
+    st.caption('Select a point to inspect the sample and its wells.')
     spec = copy.deepcopy(run['graph'])
     available_sets = {item['id']: item for item in reference_sets(run['settings'])}
     set_ids = list(available_sets)

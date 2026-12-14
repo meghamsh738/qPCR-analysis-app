@@ -80,6 +80,8 @@ def test_graph_review_keeps_points_coloured_by_group_and_uses_compact_mean_marks
     })
     fig,points,omitted=result_figure(frame,{'scale':'Linear','palette':{'Control':'#2563eb','Study':'#e76f51'}})
     assert fig.layout.height==420
+    assert tuple(fig.layout.xaxis.range)==(-.5,1.5)
+    assert fig.layout.xaxis.showgrid is False
     assert len(points)==4 and omitted==0
     means=[trace for trace in fig.data if trace.mode=='lines']
     assert len(means)==2

@@ -73,9 +73,11 @@ def result_figure(frame, spec):
     # Interactive review must fit a standard laptop window. Export dimensions
     # remain controlled by the unchanged static_figure settings below.
     fig.update_layout(template='plotly_white', title=spec.get('title', ''), height=420,
-        margin={'l':65,'r':25,'t':65,'b':65}, font={'family':'Arial, sans-serif','color':'#23383a'},
-        xaxis={'tickmode':'array','tickvals':list(range(len(groups))),'ticktext':[f'{g}<br>n = {counts[g]}' for g in groups], 'title':spec.get('xlabel','Group')},
-        yaxis={'title':spec.get('ylabel','Value'),'type':spec.get('scale','linear').lower()}, showlegend=False)
+        paper_bgcolor='white', plot_bgcolor='white',
+        margin={'l':75,'r':24,'t':48,'b':76}, font={'family':'Arial, sans-serif','color':'#22304b','size':13},
+        xaxis={'range':[-.5, len(groups)-.5], 'showgrid':False, 'zeroline':False, 'showline':True, 'linecolor':'#b8c2d5',
+               'tickmode':'array','tickvals':list(range(len(groups))),'ticktext':[f'{g}<br>n = {counts[g]}' for g in groups], 'title':spec.get('xlabel','Group')},
+        yaxis={'title':spec.get('ylabel','Value'),'gridcolor':'#e6ebf4','zerolinecolor':'#b8c2d5','automargin':True,'type':spec.get('scale','linear').lower()}, showlegend=False)
     return fig, data, omitted
 
 
