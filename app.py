@@ -19,7 +19,7 @@ from qpcr_graphs import result_figure, static_figure, curve_figure, PALETTE, ana
 
 st.set_page_config(page_title='EasyLab Next · qPCR', page_icon='🧬', layout='wide')
 st.markdown('''<style>
-@font-face { font-family: "EasyLab Sans"; src: url("app/static/SpaceGrotesk-VariableFont_wght.ttf"); }
+
 :root {
   --qpcr-ink: #142e2c;
   --qpcr-muted: #5a6e67;
@@ -119,6 +119,63 @@ button[data-testid="stExpandSidebarButton"]::after { content: "Steps"; font-size
 }
 @media (prefers-reduced-motion: reduce) { .stButton > button, .stDownloadButton > button { transition: none; } }
 </style>''', unsafe_allow_html=True)
+
+st.markdown('''<style>
+:root { --ink:#172033; --muted:#667085; --paper:#ffffff; --soft:#faf8f4; --line:#e4e7ec; --accent:#174cf5; }
+.stApp { color:var(--ink); background:var(--paper); font-family:"EasyLab Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+h1,h2,h3,.stApp h1 { color:var(--ink); font-family:"EasyLab Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important; letter-spacing:-.035em; }
+.stApp h1 { margin:.12rem 0 .25rem; font-size:clamp(1.85rem,2.4vw,2.45rem); line-height:1.15; font-weight:690 !important; }
+h2 { font-size:1.25rem; font-weight:650; } h3 { font-size:1.02rem; font-weight:650; }
+[data-testid="stSidebar"] { background:var(--soft); border-right:1px solid var(--line); color:var(--ink); }
+[data-testid="stSidebar"] * { color:inherit; }\n[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { color:var(--muted) !important; }\n[data-testid="stSidebar"] { color:var(--ink) !important; }\n[data-testid="stSidebar"] [role="radiogroup"] label,[data-testid="stSidebar"] [data-testid="stExpander"] summary,[data-testid="stSidebar"] [data-testid="stExpander"] summary *,[data-testid="stSidebar"] [data-testid="stExpander"] button,[data-testid="stSidebar"] [data-testid="stExpander"] button * { color:var(--ink) !important; }
+[data-testid="stSidebar"] h1 { margin:0; font-size:1rem; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p,[data-testid="stSidebar"] .stCaption,[data-testid="stCaptionContainer"] p { color:var(--muted) !important; }
+[data-testid="stSidebar"] [role="radiogroup"] label { min-height:2.55rem; margin:.18rem 0; padding:.45rem .65rem; border-radius:.6rem; color:#344054; transition:background-color 140ms ease,color 140ms ease; }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) { color:#123bb8; background:#e9efff; font-weight:650; }
+[data-testid="stSidebar"] [role="radiogroup"] label:hover { background:#f0f2f5; }
+[data-testid="stSidebar"] button { color:var(--ink); background:#fff; border-color:var(--line); }\n[data-testid="stSidebar"] button [data-testid="stMarkdownContainer"] p { color:var(--ink) !important; }\np { color:#344054; }
+[data-testid="stSidebar"] [data-testid="stExpander"] { border-color:var(--line); border-radius:.65rem; background:#fff; }
+.stButton > button,.stDownloadButton > button { border-radius:8px; border-color:#d0d5dd; transition:background-color 140ms ease,border-color 140ms ease,box-shadow 140ms ease,transform 140ms ease; }
+.stButton > button:focus-visible,.stDownloadButton > button:focus-visible { outline:3px solid #174cf54d; outline-offset:2px; }
+.stButton > button[kind="primary"],.stDownloadButton > button[kind="primary"],.stApp button:is([kind="primary"],[kind="primaryFormSubmit"]):not(:disabled) { color:#fff; background:var(--accent); border-color:var(--accent); }
+.stButton > button[kind="primary"]:hover,.stApp button:is([kind="primary"],[kind="primaryFormSubmit"]):not(:disabled):hover { background:#103cc8; border-color:#103cc8; }
+.stButton > button:disabled,.stButton > button:disabled:hover { color:#98a2b3; background:#f2f4f7; border-color:#e4e7ec; opacity:1; }
+.stApp button [data-testid="stMarkdownContainer"],.stApp button [data-testid="stMarkdownContainer"] p { color:inherit !important; }
+.qpcr-stage-hero { margin:0 0 .15rem; padding:.1rem 0 .55rem; border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; }
+.qpcr-stage-hero::before { display:none; }
+.qpcr-stage-kicker { color:var(--accent); font-size:.72rem; font-weight:680; letter-spacing:.06em; text-transform:uppercase; }
+.qpcr-stage-copy { color:var(--muted); font-size:.92rem; }
+.qpcr-run-strip { gap:.3rem .85rem; margin:.05rem 0 .55rem; }
+.qpcr-run-chip { padding:0; border:0; border-radius:0; background:transparent; color:var(--muted); font-size:.76rem; }
+.qpcr-run-chip strong { color:#344054; }
+.qpcr-stage-insights { gap:.55rem; margin:.2rem 0 .8rem; }
+.qpcr-insight { min-height:4rem; padding:.55rem .7rem; border-color:var(--line); border-radius:.65rem; background:#fff; box-shadow:none; }
+.qpcr-insight-label { color:var(--muted); letter-spacing:.055em; }
+.qpcr-insight-value { color:var(--ink); font-family:inherit; font-size:1.3rem; font-weight:620; }
+.qpcr-method-notes { gap:.65rem; margin:.15rem 0 .8rem; }
+.qpcr-method-note { padding:.75rem .9rem; border:1px solid var(--line); border-left:3px solid #91a9ff; border-radius:.55rem; background:var(--soft); color:#475467; }
+.qpcr-method-note strong { color:var(--ink); }
+.st-key-qpcr_import_guide { border-color:var(--line); border-radius:.8rem; background:#fff; box-shadow:none; }
+.st-key-qpcr_import_guide::before { color:var(--accent); }
+.st-key-qpcr_practice_card { border:1px solid var(--line); border-radius:.8rem; color:var(--ink); background:var(--soft); background-image:none; }
+.stApp .st-key-qpcr_practice_card :is(p,h3,[data-testid="stMarkdownContainer"]):not(button *) { color:var(--ink) !important; }
+.st-key-qpcr_practice_card::before { display:none; }
+.st-key-qpcr_practice_card .stButton > button { color:#fff; background:var(--accent); border-color:var(--accent); }
+[data-testid="stForm"],[data-testid="stExpander"] { border-color:var(--line); border-radius:.7rem; background:#fff; }
+[data-testid="stDataFrame"],[data-testid="stDataEditor"] { border-color:var(--line); border-radius:.65rem; }
+[data-testid="stMetric"] { border-color:var(--line); border-radius:.65rem; background:#fff; }
+.qpcr-run-header { display:flex; flex-direction:column; gap:.05rem; padding:.1rem 0 .45rem; }
+.qpcr-run-header strong { color:var(--ink); font-size:1.1rem; letter-spacing:-.02em; }
+.qpcr-run-header span { color:var(--muted); font-size:.77rem; }
+.qpcr-practice-pill { display:inline-flex; margin:.25rem 0 .35rem; padding:.3rem .6rem; border:1px solid #d6defd; border-radius:999px; color:#344a9b; background:#f3f5ff; font-size:.75rem; font-weight:580; }\n.qpcr-inspector { padding:.25rem .25rem 0 .9rem; border-left:1px solid var(--line); }
+.qpcr-inspector-title { margin:.1rem 0 .8rem; color:var(--ink); font-size:1.05rem; font-weight:680; }
+.qpcr-inspector-section { margin:1rem 0 .55rem; padding-top:.7rem; border-top:1px solid var(--line); color:var(--ink); font-size:.9rem; font-weight:660; }
+.qpcr-sample-value { color:var(--ink); font-size:1.65rem; font-weight:680; letter-spacing:-.04em; }
+.qpcr-sample-meta { color:var(--muted); font-size:.82rem; }
+@media(max-width:900px){.qpcr-inspector{padding:.8rem 0 0;border-left:0;border-top:1px solid var(--line);}}
+@media(prefers-reduced-motion:reduce){.stButton>button,.stDownloadButton>button,[data-testid="stSidebar"] [role="radiogroup"] label{transition:none;}}
+</style>''', unsafe_allow_html=True)
+
 try:
     paths = storage_paths()
 except ValueError as exc:
@@ -195,38 +252,32 @@ def import_data(files):
     apply({'sources': sources, 'raw': records(raw), 'wells': [], 'standards': [], 'settings':settings, 'practice':False}, 0, approve=False)
 
 with st.sidebar:
-    st.caption('EASYLAB NEXT · SEPARATE WORKSPACE')
-    st.title('qPCR Analysis')
-    st.caption(f"{run['name']} · revision {run['revision']}")
+    st.caption(f"{run['name']} · rev {run['revision']}")
     st.radio(
         'Analysis steps',
         STEPS,
         key='step',
-        format_func=lambda s: f'{STEPS.index(s)+1}. {s}',
+        format_func=lambda step: f'{STEPS.index(step)+1}. {step}',
     )
     approved_steps = [name for index, name in enumerate(STEPS) if str(index) in run['approvals']]
-    st.caption('Approved steps: ' + ' · '.join(approved_steps) if approved_steps else 'No steps approved yet.')
-    a,b = st.columns(2)
-    if a.button('Undo', disabled=not st.session_state.undo, width='stretch'):
-        st.session_state.run = st.session_state.undo.pop()
-        st.session_state.generation += 1
-        st.rerun()
-    with b.popover('Reset'):
-        st.caption('Reset review status and dependent results; keep imported values.')
-        if st.button('Reset step review', icon=':material/refresh:'):
-            stage = STEPS.index(st.session_state.step)
-            result = changed(run, {}, stage)
-            result['approvals'].pop(str(stage), None)
-            if stage <= 4:
-                result['results'] = {}
-                result['statistics'] = {}
-            if stage == 0:
-                result.update(raw=[], sources=[], wells=[], standards=[])
-            replace_run(result)
+    st.caption(f'{len(approved_steps)} of {len(STEPS)} steps reviewed')
+    with st.expander('Experiment options'):
+        with st.popover('Reset review'):
+            st.caption('Reset this step and any dependent results. Imported values stay in place.')
+            if st.button('Reset step review', icon=':material/refresh:'):
+                current_stage = STEPS.index(st.session_state.step)
+                result = changed(run, {}, current_stage)
+                result['approvals'].pop(str(current_stage), None)
+                if current_stage <= 4:
+                    result['results'] = {}
+                    result['statistics'] = {}
+                if current_stage == 0:
+                    result.update(raw=[], sources=[], wells=[], standards=[])
+                replace_run(result)
         confirm_reset = st.checkbox('Start a new experiment')
         if st.button('Confirm new experiment', icon=':material/add_circle:', disabled=not confirm_reset):
             replace_run(fresh_run(run))
-    with st.expander('Open saved experiment'):
+    with st.expander('Open experiment'):
         package = st.file_uploader('Experiment package', type=['json'], key='open_package')
         if package and st.button('Open package', icon=':material/folder_open:'):
             try:
@@ -234,12 +285,12 @@ with st.sidebar:
             except (ValueError, TypeError) as exc:
                 st.error(str(exc))
         directory = paths['data'] / 'experiments'
-        saved = sorted([p for p in directory.glob('*.easylab.json') if not p.is_symlink()], key=lambda p:p.stat().st_mtime, reverse=True) if directory.exists() else []
+        saved = sorted([path for path in directory.glob('*.easylab.json') if not path.is_symlink()], key=lambda path:path.stat().st_mtime, reverse=True) if directory.exists() else []
         if saved:
-            selected = st.selectbox('Saved locally', [p.name for p in saved])
+            saved_name = st.selectbox('Saved locally', [path.name for path in saved])
             if st.button('Open local experiment', icon=':material/folder_open:'):
                 try:
-                    replace_run(decode_package((directory / selected).read_bytes()))
+                    replace_run(decode_package((directory / saved_name).read_bytes()))
                 except (ValueError, TypeError) as exc:
                     st.error(str(exc))
     with st.expander('Local storage'):
@@ -247,6 +298,21 @@ with st.sidebar:
         st.code(str(paths['data']), language=None)
         st.code(str(paths['settings']), language=None)
     st.caption('Practice data are fictional. Originals are kept inside each saved experiment package.')
+
+header_left, header_undo, header_export = st.columns([6,1,1.45], vertical_alignment='center')
+with header_left:
+    st.markdown(
+        f'''<div class="qpcr-run-header"><strong>{escape(str(run['name']))}</strong>
+        <span>Revision {run['revision']} · {len(run.get('sources', []))} source files</span></div>''',
+        unsafe_allow_html=True,
+    )
+if header_undo.button('Undo', disabled=not st.session_state.undo, width='stretch'):
+    st.session_state.run = st.session_state.undo.pop()
+    st.session_state.generation += 1
+    st.rerun()
+if header_export.button('Save & export →', type='primary', width='stretch'):
+    st.session_state.step = STEPS[6]
+    st.rerun()
 
 stage = STEPS.index(st.session_state.step)
 STAGE_DESCRIPTIONS = [
@@ -262,20 +328,14 @@ st.markdown(
     f'''<section class="qpcr-stage-hero" aria-label="Current analysis step">
       <div class="qpcr-stage-kicker qpcr-active-step" data-step="{stage + 1}" role="status">Step {stage + 1} of {len(STEPS)} · reviewed workflow</div>
       <div class="qpcr-stage-copy">{STAGE_DESCRIPTIONS[stage]}</div>
-    </section>
-    <div class="qpcr-run-strip" aria-label="Experiment status">
-      <span class="qpcr-run-chip"><strong>{escape(str(run['name']))}</strong></span>
-      <span class="qpcr-run-chip">Revision <strong>{run['revision']}</strong></span>
-      <span class="qpcr-run-chip"><strong>{len(run.get('sources', []))}</strong> source file{'s' if len(run.get('sources', [])) != 1 else ''}</span>
-      <span class="qpcr-run-chip"><strong>{len(run.get('wells', []))}</strong> reviewed well{'s' if len(run.get('wells', [])) != 1 else ''}</span>
-    </div>''',
+    </section>''',
     unsafe_allow_html=True,
 )
 st.title(STEPS[stage])
 if run.get('practice'):
-    st.info('Practice experiment · fictional observations for learning the workflow.')
+    st.markdown('<div class="qpcr-practice-pill" role="status">Practice experiment · fictional observations</div>', unsafe_allow_html=True)
 
-if stage > 0:
+if stage > 0 and stage != 5:
     wells_overview = frame('wells')
     settings_overview = run.get('settings', {})
     results_overview = result_tables()
@@ -647,77 +707,167 @@ elif stage == 5:
     if not tables:
         st.info('Calculate reviewed results first.')
         st.stop()
-    st.write('Each dot represents one biological sample. Changing the axes changes the view, not the values used for statistical testing.')
+    st.write('Each point represents one biological sample. Select a point to inspect its contributing technical wells. Plot display settings do not change the statistical values.')
     spec = copy.deepcopy(run['graph'])
     available_sets = {item['id']: item for item in reference_sets(run['settings'])}
     set_ids = list(available_sets)
-    selected_set = st.selectbox(
+    filter_columns = st.columns(3)
+    selected_set = filter_columns[0].selectbox(
         'Reference set', set_ids, format_func=lambda identifier: available_sets[identifier]['name'],
         index=set_ids.index(spec['referenceSetId']) if spec.get('referenceSetId') in set_ids else 0,
     )
     methods = {'Standard curve':'standard_results','ΔΔCq':'ddcq_results'}
-    method = st.selectbox('Analysis method',list(methods),index=list(methods).index(spec.get('method','Standard curve')))
+    method_names = list(methods)
+    method = filter_columns[1].selectbox('Analysis method', method_names, index=method_names.index(spec.get('method','Standard curve')))
     values = rows_for_reference_set(tables.get(methods[method], pd.DataFrame()), selected_set)
     if values.empty or 'Gene' not in values:
         st.info('This method has no results. Revisit its requirements and reference choices.')
         st.stop()
     genes = sorted(values.Gene.unique())
-    gene = st.selectbox('Assay',genes,index=genes.index(spec['gene']) if spec.get('gene') in genes else 0)
+    gene = filter_columns[2].selectbox('Assay', genes, index=genes.index(spec['gene']) if spec.get('gene') in genes else 0)
     values = values[values.Gene.eq(gene)].copy()
-    # Some methods expose both a normalized ratio and a calibrator-relative endpoint.
     if 'Endpoint' in values:
         endpoints = list(values.Endpoint.unique())
-        endpoint = st.selectbox('Endpoint',endpoints,index=endpoints.index(spec['endpoint']) if spec.get('endpoint') in endpoints else 0)
+        endpoint = st.selectbox('Endpoint', endpoints, index=endpoints.index(spec['endpoint']) if spec.get('endpoint') in endpoints else 0)
         values = values[values.Endpoint.eq(endpoint)]
     else:
         endpoint = 'Expression'
     groups = sorted(values.Group.fillna('').unique().tolist())
-    defaults = graph_defaults(spec,method,gene,endpoint,groups)
+    defaults = graph_defaults(spec, method, gene, endpoint, groups)
     defaults['referenceSetId'] = selected_set
     if defaults != run['graph']:
-        apply({'graph':defaults},5)
+        apply({'graph':defaults}, 5)
     spec = defaults
     if spec['ylabel'] != endpoint or spec['title'] != gene:
         st.caption(f'Custom labels are in use. Plotted endpoint: {method} · {gene} · {endpoint}.')
-    with st.form(f'plot-{key}'):
-        cols = st.columns(3)
-        title = cols[0].text_input('Graph title',value=spec.get('title',gene))
-        ylabel = cols[1].text_input('Y-axis label',value=spec.get('ylabel',endpoint))
-        scale = cols[2].selectbox('Y-axis', ['Linear','Log'],index=['Linear','Log'].index(spec.get('scale','Linear')))
-        error = cols[0].selectbox('Uncertainty', ['None','SD','SEM','95% CI'],index=['None','SD','SEM','95% CI'].index(spec.get('error','None')))
-        point_size = cols[1].slider('Point size',4,16,int(spec.get('point_size',8)))
-        paired_lines = cols[2].checkbox('Connect explicitly matched pairs',value=spec.get('paired',False))
-        order = st.multiselect('Group order (select all groups in the desired order)',groups,default=spec.get('group_order',groups) if set(spec.get('group_order',groups))==set(groups) else groups)
-        width = cols[0].number_input('Export width (px)',min_value=400,max_value=2400,value=int(spec.get('width',1000)),step=100)
-        height = cols[1].number_input('Export height (px)',min_value=300,max_value=1800,value=int(spec.get('height',600)),step=100)
-        st.caption('PNG uses the specified pixel dimensions; PDF print size uses 100 pixels per inch. SVG remains scalable.')
-        palette = {}
-        for i,g in enumerate(groups):
-            palette[g] = cols[i%3].color_picker(f'{g or "Ungrouped"} colour',value=spec.get('palette',{}).get(g,PALETTE[i%len(PALETTE)]))
-        if st.form_submit_button('Apply graph settings'):
-            if set(order) != set(groups):
-                st.error('Include every group in the display order.')
-            else:
-                apply({'graph':dict(referenceSetId=selected_set,method=method,gene=gene,endpoint=endpoint,title=title,ylabel=ylabel,scale=scale,error=error,point_size=point_size,paired=paired_lines,group_order=order,width=width,height=height,palette=palette)},5)
-    view = dict(spec,method=method,gene=gene,endpoint=endpoint)
+
+    view = dict(spec, method=method, gene=gene, endpoint=endpoint)
     set_label = available_sets[selected_set]['name']
     set_tag = reference_file_tag(available_sets[selected_set])
     try:
-        fig, points, omitted = result_figure(values,view)
-        st.plotly_chart(fig,use_container_width=True)
+        fig, points, omitted = result_figure(values, view)
+    except ValueError as exc:
+        st.error(str(exc))
+        st.stop()
+    sample_ids = values['SampleId'].fillna('').astype(str).drop_duplicates().tolist()
+    sample_rows = values.set_index(values['SampleId'].astype(str), drop=False)
+    valid = points['SampleId'].fillna('').astype(str).tolist()
+    if 'qpcr-selected-sample' not in st.session_state or st.session_state['qpcr-selected-sample'] not in sample_ids:
+        st.session_state['qpcr-selected-sample'] = valid[0] if valid else sample_ids[0]
+
+    chart_key = f"qpcr-sample-plot-{run['runId']}-{selected_set}-{method}-{gene}-{endpoint}"
+    def select_chart_sample():
+        selected_points = st.session_state.get(chart_key, {}).get('selection', {}).get('points', [])
+        if selected_points:
+            custom = selected_points[-1].get('customdata', [])
+            if custom and str(custom[0]) in sample_ids:
+                st.session_state['qpcr-selected-sample'] = str(custom[0])
+
+    chosen_id = st.session_state['qpcr-selected-sample']
+    for trace in fig.data:
+        if trace.mode == 'markers' and trace.customdata is not None:
+            ids = [str(point[0]) for point in trace.customdata]
+            trace.selectedpoints = [index for index, value in enumerate(ids) if value == chosen_id]
+            trace.selected = {'marker': {'opacity': 1, 'size': int(spec.get('point_size', 8)) + 3, 'color': '#174cf5'}}
+            trace.unselected = {'marker': {'opacity': .45}}
+
+    main_plot, inspector = st.columns([3.15, 1.15], gap='large')
+    with main_plot:
+        chart = st.plotly_chart(
+            fig, use_container_width=True, theme=None, key=chart_key, on_select=select_chart_sample,
+            selection_mode='points', config={'displayModeBar':False,'scrollZoom':False},
+        )
         st.caption(f'{set_label} · {len(points)} biological-sample dots. Excluded, missing or withheld endpoints do not contribute.')
         if omitted:
             st.warning(f'{omitted} non-positive values cannot appear on a logarithmic axis. They remain in the data and statistical tests.')
+
         caption = f"{run['name']} · revision {run['revision']} · {set_label} · {method} · {gene} · {endpoint}"
-        cols = st.columns(4)
-        for col,fmt in zip(cols,['png','svg','pdf']):
-            col.download_button(f'Download {fmt.upper()}',static_figure(values,view,fmt,caption),f'qpcr-{set_tag}-{gene}.{fmt}')
-        with cols[3]:
-            csv_download('Graph data', points.assign(ReferenceSetId=selected_set, ReferenceSet=set_label), f'qpcr-graph-{set_tag}.csv')
-    except ValueError as exc:
-        st.error(str(exc))
-    st.subheader('Basic statistical comparisons')
-    st.caption('Choose one endpoint and the complete comparison family before testing. Log axes do not log-transform the analysis. Multigroup repeated-measures and two-factor designs should be exported to a suitable statistics application.')
+        export_cols = st.columns(4)
+        for col, fmt in zip(export_cols[:3], ['png','svg','pdf']):
+            col.download_button(f'Download {fmt.upper()}', static_figure(values,view,fmt,caption), f'qpcr-{set_tag}-{gene}.{fmt}')
+        csv_download('Graph data', points.assign(ReferenceSetId=selected_set, ReferenceSet=set_label), f'qpcr-graph-{set_tag}.csv')
+
+    with inspector:
+        st.markdown('<div class="qpcr-inspector-title">Selected sample</div>', unsafe_allow_html=True)
+        chosen_id = st.selectbox(
+            'Biological sample', sample_ids,
+            index=sample_ids.index(st.session_state['qpcr-selected-sample']),
+            format_func=lambda identifier: f"{identifier} · {str(sample_rows.loc[identifier]['Group']) if pd.notna(sample_rows.loc[identifier]['Group']) and str(sample_rows.loc[identifier]['Group']).strip() else 'Ungrouped'}",
+            key='qpcr-selected-sample',
+        )
+        selected = sample_rows.loc[chosen_id]
+        selected_group = selected.get('Group', '')
+        if pd.isna(selected_group) or not str(selected_group).strip():
+            selected_group = 'Ungrouped'
+        is_eligible = bool(selected.get('Eligible', False))
+        st.markdown(f'<div class="qpcr-sample-value">{escape(str(chosen_id))}</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="qpcr-sample-meta">{escape(str(selected_group))} · {escape(gene)} · {escape(endpoint)}</div>',
+            unsafe_allow_html=True,
+        )
+        value = selected.get('Value')
+        if pd.notna(value):
+            st.metric('Biological sample value', f'{float(value):.5g}', help='Calculated after technical wells are combined.')
+        if is_eligible:
+            st.success('Included in the plotted endpoint')
+        else:
+            st.warning(str(selected.get('Status') or 'Withheld from this endpoint'))
+        if st.button('Review contributing wells →', width='stretch'):
+            st.session_state.step = STEPS[2]
+            st.rerun()
+
+        st.markdown('<div class="qpcr-inspector-section">Technical wells</div>', unsafe_allow_html=True)
+        well_rows = frame('wells')
+        if not well_rows.empty:
+            well_rows = well_rows[
+                well_rows.get('SampleId', pd.Series(index=well_rows.index,dtype=str)).fillna('').astype(str).eq(str(chosen_id))
+                & well_rows.get('Gene', pd.Series(index=well_rows.index,dtype=str)).fillna('').astype(str).eq(str(gene))
+            ]
+        if well_rows.empty:
+            st.caption('No mapped technical wells were found for this sample and assay.')
+        else:
+            well_table = pd.DataFrame(index=well_rows.index)
+            well_names = well_rows.get('Well', pd.Series('',index=well_rows.index)).fillna('').astype(str)
+            plates = well_rows.get('Plate', pd.Series('',index=well_rows.index)).fillna('').astype(str)
+            well_table['Well'] = [f'{plate} · {well}' if plate else well for plate, well in zip(plates, well_names)]
+            cq_values = well_rows.get('OriginalCq', pd.Series('',index=well_rows.index))
+            well_table['Cq'] = pd.to_numeric(cq_values,errors='coerce')
+            if well_table['Cq'].isna().all():
+                well_table['Cq'] = cq_values.fillna('').astype(str)
+            issue_values = well_rows.get('Issue',pd.Series('',index=well_rows.index)).fillna('').astype(str)
+            reason_values = well_rows.get('Reason',pd.Series('',index=well_rows.index)).fillna('').astype(str)
+            kept_values = well_rows.get('Keep',pd.Series(True,index=well_rows.index)).fillna(False).astype(bool)
+            well_table['Review'] = [
+                ('Included' if not issue else f'Included · {issue}') if keep
+                else ('Excluded' + (f' · {reason}' if reason else f' · {issue}' if issue else ''))
+                for keep, issue, reason in zip(kept_values, issue_values, reason_values)
+            ]
+            st.dataframe(well_table, hide_index=True, width='stretch', height=min(220, 48 + 36 * len(well_table)))
+            st.caption('Review labels include each well’s decision and reason. Original measurements remain in the full review table.')
+
+        with st.expander('Plot settings'):
+            with st.form(f'plot-{key}'):
+                title = st.text_input('Graph title', value=spec.get('title',gene))
+                ylabel = st.text_input('Y-axis label', value=spec.get('ylabel',endpoint))
+                scale = st.selectbox('Y-axis scale', ['Linear','Log'], index=['Linear','Log'].index(spec.get('scale','Linear')))
+                error = st.selectbox('Uncertainty', ['None','SD','SEM','95% CI'], index=['None','SD','SEM','95% CI'].index(spec.get('error','None')))
+                point_size = st.slider('Point size',4,16,int(spec.get('point_size',8)))
+                paired_lines = st.checkbox('Connect explicitly matched pairs', value=spec.get('paired',False))
+                order = st.multiselect('Group order',groups,default=spec.get('group_order',groups) if set(spec.get('group_order',groups))==set(groups) else groups)
+                width = st.number_input('Export width (px)',min_value=400,max_value=2400,value=int(spec.get('width',1000)),step=100)
+                height = st.number_input('Export height (px)',min_value=300,max_value=1800,value=int(spec.get('height',600)),step=100)
+                palette = {}
+                for index, group in enumerate(groups):
+                    palette[group] = st.color_picker(f'{group or "Ungrouped"} colour',value=spec.get('palette',{}).get(group,PALETTE[index%len(PALETTE)]))
+                st.caption('PNG uses the chosen pixel dimensions. PDF print size uses 100 pixels per inch. SVG remains scalable.')
+                if st.form_submit_button('Apply graph settings'):
+                    if set(order) != set(groups):
+                        st.error('Include every group in the display order.')
+                    else:
+                        apply({'graph':dict(referenceSetId=selected_set,method=method,gene=gene,endpoint=endpoint,title=title,ylabel=ylabel,scale=scale,error=error,point_size=point_size,paired=paired_lines,group_order=order,width=width,height=height,palette=palette)},5)
+
+    st.subheader('Statistical comparisons')
+    st.caption('Choose one endpoint and the complete comparison family before testing. A log axis changes the display only. For multigroup repeated-measures or two-factor designs, export to a suitable statistics application.')
     with st.form(f'stats-{key}'):
         saved_stats = run['statistics'] if (run['statistics'].get('referenceSetId', DEFAULT_REFERENCE_SET) == selected_set and all(run['statistics'].get(k)==v for k,v in [('method',method),('gene',gene),('endpoint',endpoint)])) else {}
         designs = ['Welch · two independent groups','Paired · two explicitly matched groups','One-way ANOVA · independent groups, one factor']
@@ -761,7 +911,7 @@ elif stage == 5:
                 ref_data = references[references.Gene.eq(reference)].copy()
                 ref_data['Value'] = ref_data['MeanCq']
                 ref_fig, _, _ = result_figure(ref_data, {'title':f'{reference} · reference Cq by group','ylabel':'Mean Cq','scale':'linear'})
-                st.plotly_chart(ref_fig,use_container_width=True)
+                st.plotly_chart(ref_fig,use_container_width=True,theme=None)
 
 else:
     st.write('Save a reopenable experiment with source copies, decisions, results and graph settings. Earlier saved revisions remain available.')
