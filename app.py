@@ -813,7 +813,7 @@ elif stage == 5:
         else:
             st.warning(str(selected.get('Status') or 'Withheld from this endpoint'))
         if st.button('Review contributing wells →', width='stretch'):
-            st.session_state.step = STEPS[2]
+            st.session_state.next_step = STEPS[2]
             st.rerun()
 
         st.markdown('<div class="qpcr-inspector-section">Technical wells</div>', unsafe_allow_html=True)
