@@ -42,6 +42,7 @@ def test_guided_practice_results_save_and_undo(tmp_path,monkeypatch):
     assert len(result['ddcq_results'])==6
     assert sum(row['Eligible'] for row in result['ddcq_results'])==6
     button(at,'Continue to graphs and statistics').click().run();at=fresh_page(at);clean(at)
+    field(at.radio,'Graph view').set_value('Statistics').run();clean(at)
     field(at.checkbox,'The biological samples and design meet this test’s assumptions').check()
     button(at,'Run selected comparisons').click().run();at=fresh_page(at);clean(at)
     assert at.session_state['run']['statistics']['table']
@@ -106,6 +107,15 @@ def test_two_reference_sets_select_the_graph_and_open_export(monkeypatch, tmp_pa
     field(at.selectbox, 'Assay').set_value('Target').run()
     at = fresh_page(at)
     assert any('Alternate reference · 5 biological-sample dots' in item.value for item in at.caption)
+    field(at.radio, 'Graph view').set_value('Data').run()
+    clean(at)
+    assert any('Reviewed biological-sample results' in item.value for item in at.caption)
+    field(at.radio, 'Graph view').set_value('Statistics').run()
+    clean(at)
+    assert field(at.selectbox, 'Study design').value.startswith('Welch')
+    field(at.radio, 'Graph view').set_value('Plot').run()
+    clean(at)
+    assert field(at.selectbox, 'Biological sample').value
     field(at.radio, 'Analysis steps').set_value('Save & export').run()
     clean(at)
     field(at.selectbox, 'Reference set for the review workbook').set_value(second).run()

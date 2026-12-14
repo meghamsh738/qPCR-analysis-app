@@ -7,7 +7,7 @@ from openpyxl import load_workbook
 from qpcr_io import read_table, suggested_mapping, map_columns, excel_results
 from qpcr_storage import new_run, encode_package, decode_package, save_run, save_preset, load_presets, storage_paths
 from qpcr_session import changed, fresh_run
-from qpcr_graphs import result_figure, static_figure
+from qpcr_graphs import result_figure, static_figure, highlight_selected_sample
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path,monkeypatch):
@@ -66,10 +66,38 @@ def test_plot_and_exports_use_same_eligible_sample_values():
     fig,points,omitted=result_figure(frame,{'scale':'Log','palette':{'C':'#123456'}})
     assert len(points)==2 and omitted==1 and list(points.Value)==[1.,2.]
     assert fig.layout.yaxis.type=='log'
-    assert fig.data[0].marker.color=='#123456'
+    point_trace=next(trace for trace in fig.data if trace.mode=='markers' and trace.customdata is not None)
+    assert point_trace.marker.color=='#123456'
     assert len(static_figure(frame,{'scale':'Linear'},'png'))>1000
     assert len(static_figure(frame,{'scale':'Linear'},'svg'))>1000
     assert len(static_figure(frame,{'scale':'Linear'},'pdf'))>1000
+
+def test_graph_review_keeps_points_coloured_by_group_and_uses_compact_mean_marks():
+    frame=pd.DataFrame({
+        'SampleId':['c1','c2','t1','t2'], 'Label':['C1','C2','T1','T2'],
+        'Group':['Control','Control','Study','Study'], 'Value':[.8,1.0,1.2,1.6],
+        'Eligible':[True]*4, 'Status':['Ready']*4,
+    })
+    fig,points,omitted=result_figure(frame,{'scale':'Linear','palette':{'Control':'#2563eb','Study':'#e76f51'}})
+    assert fig.layout.height==420
+    assert len(points)==4 and omitted==0
+    means=[trace for trace in fig.data if trace.mode=='lines']
+    assert len(means)==2
+    assert all(abs(trace.x[1]-trace.x[0])==pytest.approx(.15) for trace in means)
+    assert all(trace.line.color=='#667085' for trace in means)
+
+    highlight_selected_sample(fig,'t1',8)
+    control_mean,control,study_mean,study,outline=fig.data
+    assert list(control.selectedpoints)==[]
+    assert list(study.selectedpoints)==[0]
+    assert control.marker.color=='#2563eb'
+    assert study.marker.color=='#e76f51'
+    assert study.selected.marker.color is None
+    assert study.selected.marker.size==10
+    assert outline.mode=='markers'
+    assert outline.x[0]==pytest.approx(study.x[0]) and outline.y[0]==pytest.approx(study.y[0])
+    assert outline.marker.line.color=='#172033'
+    assert outline.customdata is None and outline.hoverinfo=='skip' and outline.showlegend is False
 
 def test_launcher_refuses_existing_port(tmp_path,monkeypatch):
     import os

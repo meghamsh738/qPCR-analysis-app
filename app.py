@@ -15,7 +15,7 @@ from qpcr_session import STEPS, changed, fresh_run, analysis_key, graph_defaults
 from qpcr_example import practice_data
 from qpcr_workflow import prepare_wells, summarise_samples, make_standard_map, fit_curves
 from qpcr_statistics import run_statistics
-from qpcr_graphs import result_figure, static_figure, curve_figure, PALETTE, analysis_report
+from qpcr_graphs import result_figure, static_figure, curve_figure, highlight_selected_sample, PALETTE, analysis_report
 
 st.set_page_config(page_title='EasyLab Next · qPCR', page_icon='🧬', layout='wide')
 st.markdown('''<style>
@@ -172,6 +172,11 @@ h2 { font-size:1.25rem; font-weight:650; } h3 { font-size:1.02rem; font-weight:6
 .qpcr-inspector-section { margin:1rem 0 .55rem; padding-top:.7rem; border-top:1px solid var(--line); color:var(--ink); font-size:.9rem; font-weight:660; }
 .qpcr-sample-value { color:var(--ink); font-size:1.65rem; font-weight:680; letter-spacing:-.04em; }
 .qpcr-sample-meta { color:var(--muted); font-size:.82rem; }
+.st-key-qpcr_graph_view { margin:.1rem 0 .45rem; border-bottom:1px solid var(--line); }
+.st-key-qpcr_graph_view [role="radiogroup"] { gap:1.1rem; }
+.st-key-qpcr_graph_view [role="radiogroup"] label { min-height:2.5rem; padding:.45rem .15rem; border-radius:0; color:var(--muted); }
+.st-key-qpcr_graph_view [role="radiogroup"] label:has(input:checked) { color:var(--accent); font-weight:650; box-shadow:inset 0 -2px var(--accent); }
+.qpcr-inspector [data-testid="stMetric"] { margin:.2rem 0; padding:.4rem .6rem; }
 @media(max-width:900px){.qpcr-inspector{padding:.8rem 0 0;border-left:0;border-top:1px solid var(--line);}}
 @media(prefers-reduced-motion:reduce){.stButton>button,.stDownloadButton>button,[data-testid="stSidebar"] [role="radiogroup"] label{transition:none;}}
 </style>''', unsafe_allow_html=True)
@@ -707,11 +712,11 @@ elif stage == 5:
     if not tables:
         st.info('Calculate reviewed results first.')
         st.stop()
-    st.write('Each point represents one biological sample. Select a point to inspect its contributing technical wells. Plot display settings do not change the statistical values.')
+    st.caption('Select a point to inspect its technical wells. Plot display settings do not change the underlying results or statistical tests.')
     spec = copy.deepcopy(run['graph'])
     available_sets = {item['id']: item for item in reference_sets(run['settings'])}
     set_ids = list(available_sets)
-    filter_columns = st.columns(3)
+    filter_columns = st.columns(4)
     selected_set = filter_columns[0].selectbox(
         'Reference set', set_ids, format_func=lambda identifier: available_sets[identifier]['name'],
         index=set_ids.index(spec['referenceSetId']) if spec.get('referenceSetId') in set_ids else 0,
@@ -728,7 +733,7 @@ elif stage == 5:
     values = values[values.Gene.eq(gene)].copy()
     if 'Endpoint' in values:
         endpoints = list(values.Endpoint.unique())
-        endpoint = st.selectbox('Endpoint', endpoints, index=endpoints.index(spec['endpoint']) if spec.get('endpoint') in endpoints else 0)
+        endpoint = filter_columns[3].selectbox('Endpoint', endpoints, index=endpoints.index(spec['endpoint']) if spec.get('endpoint') in endpoints else 0)
         values = values[values.Endpoint.eq(endpoint)]
     else:
         endpoint = 'Expression'
@@ -764,155 +769,161 @@ elif stage == 5:
                 st.session_state['qpcr-selected-sample'] = str(custom[0])
 
     chosen_id = st.session_state['qpcr-selected-sample']
-    for trace in fig.data:
-        if trace.mode == 'markers' and trace.customdata is not None:
-            ids = [str(point[0]) for point in trace.customdata]
-            trace.selectedpoints = [index for index, value in enumerate(ids) if value == chosen_id]
-            trace.selected = {'marker': {'opacity': 1, 'size': int(spec.get('point_size', 8)) + 3, 'color': '#174cf5'}}
-            trace.unselected = {'marker': {'opacity': .45}}
+    highlight_selected_sample(fig, chosen_id, int(spec.get('point_size', 8)))
 
-    main_plot, inspector = st.columns([3.15, 1.15], gap='large')
-    with main_plot:
-        chart = st.plotly_chart(
-            fig, use_container_width=True, theme=None, key=chart_key, on_select=select_chart_sample,
-            selection_mode='points', config={'displayModeBar':False,'scrollZoom':False},
-        )
-        st.caption(f'{set_label} · {len(points)} biological-sample dots. Excluded, missing or withheld endpoints do not contribute.')
-        if omitted:
-            st.warning(f'{omitted} non-positive values cannot appear on a logarithmic axis. They remain in the data and statistical tests.')
+    graph_view = st.radio('Graph view', ['Plot', 'Data', 'Statistics'], horizontal=True,
+                          label_visibility='collapsed', key='qpcr_graph_view')
 
-        caption = f"{run['name']} · revision {run['revision']} · {set_label} · {method} · {gene} · {endpoint}"
-        export_cols = st.columns(4)
-        for col, fmt in zip(export_cols[:3], ['png','svg','pdf']):
-            col.download_button(f'Download {fmt.upper()}', static_figure(values,view,fmt,caption), f'qpcr-{set_tag}-{gene}.{fmt}')
-        csv_download('Graph data', points.assign(ReferenceSetId=selected_set, ReferenceSet=set_label), f'qpcr-graph-{set_tag}.csv')
+    if graph_view == 'Plot':
+        main_plot, inspector = st.columns([3.15, 1.15], gap='large')
+        with main_plot:
+            chart = st.plotly_chart(
+                fig, use_container_width=True, theme=None, key=chart_key, on_select=select_chart_sample,
+                selection_mode='points', config={'displayModeBar':False,'scrollZoom':False},
+            )
+            st.caption(f'{set_label} · {len(points)} biological-sample dots. Excluded, missing or withheld endpoints do not contribute.')
+            if omitted:
+                st.warning(f'{omitted} non-positive values cannot appear on a logarithmic axis. They remain in the data and statistical tests.')
 
-    with inspector:
-        st.markdown('<div class="qpcr-inspector-title">Selected sample</div>', unsafe_allow_html=True)
-        chosen_id = st.selectbox(
-            'Biological sample', sample_ids,
-            index=sample_ids.index(st.session_state['qpcr-selected-sample']),
-            format_func=lambda identifier: f"{identifier} · {str(sample_rows.loc[identifier]['Group']) if pd.notna(sample_rows.loc[identifier]['Group']) and str(sample_rows.loc[identifier]['Group']).strip() else 'Ungrouped'}",
-            key='qpcr-selected-sample',
-        )
-        selected = sample_rows.loc[chosen_id]
-        selected_group = selected.get('Group', '')
-        if pd.isna(selected_group) or not str(selected_group).strip():
-            selected_group = 'Ungrouped'
-        is_eligible = bool(selected.get('Eligible', False))
-        st.markdown(f'<div class="qpcr-sample-value">{escape(str(chosen_id))}</div>', unsafe_allow_html=True)
-        st.markdown(
-            f'<div class="qpcr-sample-meta">{escape(str(selected_group))} · {escape(gene)} · {escape(endpoint)}</div>',
-            unsafe_allow_html=True,
-        )
-        value = selected.get('Value')
-        if pd.notna(value):
-            st.metric('Biological sample value', f'{float(value):.5g}', help='Calculated after technical wells are combined.')
-        if is_eligible:
-            st.success('Included in the plotted endpoint')
-        else:
-            st.warning(str(selected.get('Status') or 'Withheld from this endpoint'))
-        if st.button('Review contributing wells →', width='stretch'):
-            st.session_state.next_step = STEPS[2]
-            st.rerun()
+            caption = f"{run['name']} · revision {run['revision']} · {set_label} · {method} · {gene} · {endpoint}"
+            export_cols = st.columns(4)
+            for col, fmt in zip(export_cols[:3], ['png','svg','pdf']):
+                col.download_button(f'Download {fmt.upper()}', static_figure(values,view,fmt,caption), f'qpcr-{set_tag}-{gene}.{fmt}')
+            csv_download('Graph data', points.assign(ReferenceSetId=selected_set, ReferenceSet=set_label), f'qpcr-graph-{set_tag}.csv')
 
-        st.markdown('<div class="qpcr-inspector-section">Technical wells</div>', unsafe_allow_html=True)
-        well_rows = frame('wells')
-        if not well_rows.empty:
-            well_rows = well_rows[
-                well_rows.get('SampleId', pd.Series(index=well_rows.index,dtype=str)).fillna('').astype(str).eq(str(chosen_id))
-                & well_rows.get('Gene', pd.Series(index=well_rows.index,dtype=str)).fillna('').astype(str).eq(str(gene))
-            ]
-        if well_rows.empty:
-            st.caption('No mapped technical wells were found for this sample and assay.')
-        else:
-            well_table = pd.DataFrame(index=well_rows.index)
-            well_names = well_rows.get('Well', pd.Series('',index=well_rows.index)).fillna('').astype(str)
-            plates = well_rows.get('Plate', pd.Series('',index=well_rows.index)).fillna('').astype(str)
-            well_table['Well'] = [f'{plate} · {well}' if plate else well for plate, well in zip(plates, well_names)]
-            cq_values = well_rows.get('OriginalCq', pd.Series('',index=well_rows.index))
-            well_table['Cq'] = pd.to_numeric(cq_values,errors='coerce')
-            if well_table['Cq'].isna().all():
-                well_table['Cq'] = cq_values.fillna('').astype(str)
-            issue_values = well_rows.get('Issue',pd.Series('',index=well_rows.index)).fillna('').astype(str)
-            reason_values = well_rows.get('Reason',pd.Series('',index=well_rows.index)).fillna('').astype(str)
-            kept_values = well_rows.get('Keep',pd.Series(True,index=well_rows.index)).fillna(False).astype(bool)
-            well_table['Review'] = [
-                ('Included' if not issue else f'Included · {issue}') if keep
-                else ('Excluded' + (f' · {reason}' if reason else f' · {issue}' if issue else ''))
-                for keep, issue, reason in zip(kept_values, issue_values, reason_values)
-            ]
-            st.dataframe(well_table, hide_index=True, width='stretch', height=min(220, 48 + 36 * len(well_table)))
-            st.caption('Review labels include each well’s decision and reason. Original measurements remain in the full review table.')
-
-        with st.expander('Plot settings'):
-            with st.form(f'plot-{key}'):
-                title = st.text_input('Graph title', value=spec.get('title',gene))
-                ylabel = st.text_input('Y-axis label', value=spec.get('ylabel',endpoint))
-                scale = st.selectbox('Y-axis scale', ['Linear','Log'], index=['Linear','Log'].index(spec.get('scale','Linear')))
-                error = st.selectbox('Uncertainty', ['None','SD','SEM','95% CI'], index=['None','SD','SEM','95% CI'].index(spec.get('error','None')))
-                point_size = st.slider('Point size',4,16,int(spec.get('point_size',8)))
-                paired_lines = st.checkbox('Connect explicitly matched pairs', value=spec.get('paired',False))
-                order = st.multiselect('Group order',groups,default=spec.get('group_order',groups) if set(spec.get('group_order',groups))==set(groups) else groups)
-                width = st.number_input('Export width (px)',min_value=400,max_value=2400,value=int(spec.get('width',1000)),step=100)
-                height = st.number_input('Export height (px)',min_value=300,max_value=1800,value=int(spec.get('height',600)),step=100)
-                palette = {}
-                for index, group in enumerate(groups):
-                    palette[group] = st.color_picker(f'{group or "Ungrouped"} colour',value=spec.get('palette',{}).get(group,PALETTE[index%len(PALETTE)]))
-                st.caption('PNG uses the chosen pixel dimensions. PDF print size uses 100 pixels per inch. SVG remains scalable.')
-                if st.form_submit_button('Apply graph settings'):
-                    if set(order) != set(groups):
-                        st.error('Include every group in the display order.')
-                    else:
-                        apply({'graph':dict(referenceSetId=selected_set,method=method,gene=gene,endpoint=endpoint,title=title,ylabel=ylabel,scale=scale,error=error,point_size=point_size,paired=paired_lines,group_order=order,width=width,height=height,palette=palette)},5)
-
-    st.subheader('Statistical comparisons')
-    st.caption('Choose one endpoint and the complete comparison family before testing. A log axis changes the display only. For multigroup repeated-measures or two-factor designs, export to a suitable statistics application.')
-    with st.form(f'stats-{key}'):
-        saved_stats = run['statistics'] if (run['statistics'].get('referenceSetId', DEFAULT_REFERENCE_SET) == selected_set and all(run['statistics'].get(k)==v for k,v in [('method',method),('gene',gene),('endpoint',endpoint)])) else {}
-        designs = ['Welch · two independent groups','Paired · two explicitly matched groups','One-way ANOVA · independent groups, one factor']
-        test = st.selectbox('Study design', designs,index={'welch':0,'paired':1,'anova':2}.get(saved_stats.get('test'),0))
-        choices = list(itertools.combinations([g for g in groups if g],2))
-        saved_comparisons = [tuple(pair) for pair in saved_stats.get('comparisons',[]) if tuple(pair) in choices]
-        comparisons = st.multiselect('Selected comparisons (one family)',choices,default=saved_comparisons or choices[:1],format_func=lambda x:f'{x[0]} vs {x[1]}')
-        assumptions = st.checkbox('The biological samples and design meet this test’s assumptions',value=bool(saved_stats))
-        st.caption('Welch: independent samples and approximately normal values. Paired: explicit matching and approximately normal within-pair differences. ANOVA: independent observations, approximately normal residuals and similar group variances. Review small samples carefully.')
-        if st.form_submit_button('Run selected comparisons',type='primary'):
-            if not assumptions or not comparisons:
-                st.error('Confirm the design and choose at least one comparison.')
+        with inspector:
+            st.markdown('<div class="qpcr-inspector-title">Selected sample</div>', unsafe_allow_html=True)
+            chosen_id = st.selectbox(
+                'Biological sample', sample_ids,
+                index=sample_ids.index(st.session_state['qpcr-selected-sample']),
+                format_func=lambda identifier: f"{identifier} · {str(sample_rows.loc[identifier]['Group']) if pd.notna(sample_rows.loc[identifier]['Group']) and str(sample_rows.loc[identifier]['Group']).strip() else 'Ungrouped'}",
+                key='qpcr-selected-sample',
+            )
+            selected = sample_rows.loc[chosen_id]
+            selected_group = selected.get('Group', '')
+            if pd.isna(selected_group) or not str(selected_group).strip():
+                selected_group = 'Ungrouped'
+            is_eligible = bool(selected.get('Eligible', False))
+            st.markdown(f'<div class="qpcr-sample-value">{escape(str(chosen_id))}</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="qpcr-sample-meta">{escape(str(selected_group))} · {escape(gene)} · {escape(endpoint)}</div>',
+                unsafe_allow_html=True,
+            )
+            value = selected.get('Value')
+            if pd.notna(value):
+                st.metric('Biological sample value', f'{float(value):.5g}', help='Calculated after technical wells are combined.')
+            if is_eligible:
+                st.success('Included in the plotted endpoint')
             else:
-                try:
-                    code = 'welch' if test.startswith('Welch') else 'paired' if test.startswith('Paired') else 'anova'
-                    if code == 'paired' and len({group for pair in comparisons for group in pair}) > 2:
-                        raise ValueError('Repeated-measures comparisons across more than two groups need a suitable external statistics application. Select one matched pair of groups here.')
-                    omnibus, comparison_table = run_statistics(values,method=code,comparisons=comparisons,group_order=groups)
-                    apply({'statistics':{'referenceSetId':selected_set,'method':method,'gene':gene,'endpoint':endpoint,'test':code,'comparisons':[list(p) for p in comparisons],'omnibus':omnibus,'table':records(comparison_table),'analysisKey':analysis_key(run)}},5)
-                except ValueError as exc:
-                    st.error(str(exc))
-    statistics = run['statistics']
-    if statistics and statistics.get('referenceSetId', DEFAULT_REFERENCE_SET) == selected_set and all(statistics.get(k)==v for k,v in [('method',method),('gene',gene),('endpoint',endpoint)]):
-        st.caption(f"{statistics['test'].title()} · {set_label} · {method} · {gene} · {endpoint}")
-        if statistics['test'] == 'anova':
-            omnibus = statistics['omnibus']
-            st.write(f"Overall ANOVA: F = {omnibus.get('Statistic')}, global P = {omnibus.get('PValue')}. Selected comparisons below use the pooled residual variance.")
-        table = pd.DataFrame(statistics['table'])
-        raw = st.checkbox('Show clearly labelled unadjusted P values')
-        display = table if raw else table.drop(columns=[c for c in table if c.lower() in ['p','pvalue','p_value','p_unadjusted','rawp']],errors='ignore')
-        st.dataframe(display,hide_index=True,width='stretch',column_config={'PAdjustedHolm':st.column_config.NumberColumn('P (Holm adjusted)',format='%.4g'),'PValue':st.column_config.NumberColumn('P (unadjusted)',format='%.4g'),'EffectMeanDifference':st.column_config.NumberColumn('Mean difference',format='%.5g'),'CI95Lower':st.column_config.NumberColumn('95% CI lower',format='%.5g'),'CI95Upper':st.column_config.NumberColumn('95% CI upper',format='%.5g')})
-        st.caption('Holm-adjusted P values account for all selected comparisons. Confidence intervals describe each individual effect and are not simultaneous intervals.')
-    with st.expander('Reference-gene review'):
-        samples = tables.get('samples',pd.DataFrame())
-        if not samples.empty:
-            references = samples[samples.Gene.isin(available_sets[selected_set]['references'])]
-            st.dataframe(references,hide_index=True,width='stretch')
-            st.caption('Compare retained mean Cq and disagreement across groups. Stable reference expression needs experimental support; these summaries alone do not establish suitability.')
-            if not references.empty:
-                reference = st.selectbox('Reference assay to plot', list(references.Gene.unique()))
-                ref_data = references[references.Gene.eq(reference)].copy()
-                ref_data['Value'] = ref_data['MeanCq']
-                ref_fig, _, _ = result_figure(ref_data, {'title':f'{reference} · reference Cq by group','ylabel':'Mean Cq','scale':'linear'})
-                st.plotly_chart(ref_fig,use_container_width=True,theme=None)
+                st.warning(str(selected.get('Status') or 'Withheld from this endpoint'))
+            if st.button('Review contributing wells →', width='stretch'):
+                st.session_state.next_step = STEPS[2]
+                st.rerun()
 
+            st.markdown('<div class="qpcr-inspector-section">Technical wells</div>', unsafe_allow_html=True)
+            well_rows = frame('wells')
+            if not well_rows.empty:
+                well_rows = well_rows[
+                    well_rows.get('SampleId', pd.Series(index=well_rows.index,dtype=str)).fillna('').astype(str).eq(str(chosen_id))
+                    & well_rows.get('Gene', pd.Series(index=well_rows.index,dtype=str)).fillna('').astype(str).eq(str(gene))
+                ]
+            if well_rows.empty:
+                st.caption('No mapped technical wells were found for this sample and assay.')
+            else:
+                well_table = pd.DataFrame(index=well_rows.index)
+                well_names = well_rows.get('Well', pd.Series('',index=well_rows.index)).fillna('').astype(str)
+                plates = well_rows.get('Plate', pd.Series('',index=well_rows.index)).fillna('').astype(str)
+                well_table['Well'] = [f'{plate} · {well}' if plate else well for plate, well in zip(plates, well_names)]
+                cq_values = well_rows.get('OriginalCq', pd.Series('',index=well_rows.index))
+                well_table['Cq'] = pd.to_numeric(cq_values,errors='coerce')
+                if well_table['Cq'].isna().all():
+                    well_table['Cq'] = cq_values.fillna('').astype(str)
+                issue_values = well_rows.get('Issue',pd.Series('',index=well_rows.index)).fillna('').astype(str)
+                reason_values = well_rows.get('Reason',pd.Series('',index=well_rows.index)).fillna('').astype(str)
+                kept_values = well_rows.get('Keep',pd.Series(True,index=well_rows.index)).fillna(False).astype(bool)
+                well_table['Review'] = [
+                    ('Included' if not issue else f'Included · {issue}') if keep
+                    else ('Excluded' + (f' · {reason}' if reason else f' · {issue}' if issue else ''))
+                    for keep, issue, reason in zip(kept_values, issue_values, reason_values)
+                ]
+                st.dataframe(well_table, hide_index=True, width='stretch', height=min(220, 48 + 36 * len(well_table)))
+                st.caption('Review labels include each well’s decision and reason. Original measurements remain in the full review table.')
+
+            with st.expander('Plot settings'):
+                with st.form(f'plot-{key}'):
+                    title = st.text_input('Graph title', value=spec.get('title',gene))
+                    ylabel = st.text_input('Y-axis label', value=spec.get('ylabel',endpoint))
+                    scale = st.selectbox('Y-axis scale', ['Linear','Log'], index=['Linear','Log'].index(spec.get('scale','Linear')))
+                    error = st.selectbox('Uncertainty', ['None','SD','SEM','95% CI'], index=['None','SD','SEM','95% CI'].index(spec.get('error','None')))
+                    point_size = st.slider('Point size',4,16,int(spec.get('point_size',8)))
+                    paired_lines = st.checkbox('Connect explicitly matched pairs', value=spec.get('paired',False))
+                    order = st.multiselect('Group order',groups,default=spec.get('group_order',groups) if set(spec.get('group_order',groups))==set(groups) else groups)
+                    width = st.number_input('Export width (px)',min_value=400,max_value=2400,value=int(spec.get('width',1000)),step=100)
+                    height = st.number_input('Export height (px)',min_value=300,max_value=1800,value=int(spec.get('height',600)),step=100)
+                    palette = {}
+                    for index, group in enumerate(groups):
+                        palette[group] = st.color_picker(f'{group or "Ungrouped"} colour',value=spec.get('palette',{}).get(group,PALETTE[index%len(PALETTE)]))
+                    st.caption('PNG, SVG and PDF use these export dimensions. The on-screen graph stays sized for the review window.')
+                    if st.form_submit_button('Apply graph settings'):
+                        if set(order) != set(groups):
+                            st.error('Include every group in the display order.')
+                        else:
+                            apply({'graph':dict(referenceSetId=selected_set,method=method,gene=gene,endpoint=endpoint,title=title,ylabel=ylabel,scale=scale,error=error,point_size=point_size,paired=paired_lines,group_order=order,width=width,height=height,palette=palette)},5)
+
+    elif graph_view == 'Data':
+        data_columns = [column for column in ('Label', 'SampleId', 'Group', 'Value', 'Eligible', 'Status') if column in values]
+        st.caption('Reviewed biological-sample results for the selected assay and endpoint. Excluded and withheld samples remain listed with their review status.')
+        st.dataframe(values[data_columns], hide_index=True, width='stretch',
+                     column_config={'Value': st.column_config.NumberColumn('Biological sample value', format='%.5g'),
+                                    'Eligible': st.column_config.CheckboxColumn('Included in graph')})
+        with st.expander('Reference-gene review'):
+            samples = tables.get('samples',pd.DataFrame())
+            if not samples.empty:
+                references = samples[samples.Gene.isin(available_sets[selected_set]['references'])]
+                st.dataframe(references,hide_index=True,width='stretch')
+                st.caption('Compare retained mean Cq and disagreement across groups. Stable reference expression needs experimental support; these summaries alone do not establish suitability.')
+                if not references.empty:
+                    reference = st.selectbox('Reference assay to plot', list(references.Gene.unique()))
+                    ref_data = references[references.Gene.eq(reference)].copy()
+                    ref_data['Value'] = ref_data['MeanCq']
+                    ref_fig, _, _ = result_figure(ref_data, {'title':f'{reference} · reference Cq by group','ylabel':'Mean Cq','scale':'linear'})
+                    st.plotly_chart(ref_fig,use_container_width=True,theme=None)
+
+    else:
+        st.subheader('Statistical comparisons')
+        st.caption('Choose one endpoint and the complete comparison family before testing. A log axis changes the display only. For multigroup repeated-measures or two-factor designs, export to a suitable statistics application.')
+        with st.form(f'stats-{key}'):
+            saved_stats = run['statistics'] if (run['statistics'].get('referenceSetId', DEFAULT_REFERENCE_SET) == selected_set and all(run['statistics'].get(k)==v for k,v in [('method',method),('gene',gene),('endpoint',endpoint)])) else {}
+            designs = ['Welch · two independent groups','Paired · two explicitly matched groups','One-way ANOVA · independent groups, one factor']
+            test = st.selectbox('Study design', designs,index={'welch':0,'paired':1,'anova':2}.get(saved_stats.get('test'),0))
+            choices = list(itertools.combinations([g for g in groups if g],2))
+            saved_comparisons = [tuple(pair) for pair in saved_stats.get('comparisons',[]) if tuple(pair) in choices]
+            comparisons = st.multiselect('Selected comparisons (one family)',choices,default=saved_comparisons or choices[:1],format_func=lambda x:f'{x[0]} vs {x[1]}')
+            assumptions = st.checkbox('The biological samples and design meet this test’s assumptions',value=bool(saved_stats))
+            st.caption('Welch: independent samples and approximately normal values. Paired: explicit matching and approximately normal within-pair differences. ANOVA: independent observations, approximately normal residuals and similar group variances. Review small samples carefully.')
+            if st.form_submit_button('Run selected comparisons',type='primary'):
+                if not assumptions or not comparisons:
+                    st.error('Confirm the design and choose at least one comparison.')
+                else:
+                    try:
+                        code = 'welch' if test.startswith('Welch') else 'paired' if test.startswith('Paired') else 'anova'
+                        if code == 'paired' and len({group for pair in comparisons for group in pair}) > 2:
+                            raise ValueError('Repeated-measures comparisons across more than two groups need a suitable external statistics application. Select one matched pair of groups here.')
+                        omnibus, comparison_table = run_statistics(values,method=code,comparisons=comparisons,group_order=groups)
+                        apply({'statistics':{'referenceSetId':selected_set,'method':method,'gene':gene,'endpoint':endpoint,'test':code,'comparisons':[list(p) for p in comparisons],'omnibus':omnibus,'table':records(comparison_table),'analysisKey':analysis_key(run)}},5)
+                    except ValueError as exc:
+                        st.error(str(exc))
+        statistics = run['statistics']
+        if statistics and statistics.get('referenceSetId', DEFAULT_REFERENCE_SET) == selected_set and all(statistics.get(k)==v for k,v in [('method',method),('gene',gene),('endpoint',endpoint)]):
+            st.caption(f"{statistics['test'].title()} · {set_label} · {method} · {gene} · {endpoint}")
+            if statistics['test'] == 'anova':
+                omnibus = statistics['omnibus']
+                st.write(f"Overall ANOVA: F = {omnibus.get('Statistic')}, global P = {omnibus.get('PValue')}. Selected comparisons below use the pooled residual variance.")
+            table = pd.DataFrame(statistics['table'])
+            raw = st.checkbox('Show clearly labelled unadjusted P values')
+            display = table if raw else table.drop(columns=[c for c in table if c.lower() in ['p','pvalue','p_value','p_unadjusted','rawp']],errors='ignore')
+            st.dataframe(display,hide_index=True,width='stretch',column_config={'PAdjustedHolm':st.column_config.NumberColumn('P (Holm adjusted)',format='%.4g'),'PValue':st.column_config.NumberColumn('P (unadjusted)',format='%.4g'),'EffectMeanDifference':st.column_config.NumberColumn('Mean difference',format='%.5g'),'CI95Lower':st.column_config.NumberColumn('95% CI lower',format='%.5g'),'CI95Upper':st.column_config.NumberColumn('95% CI upper',format='%.5g')})
+            st.caption('Holm-adjusted P values account for all selected comparisons. Confidence intervals describe each individual effect and are not simultaneous intervals.')
 else:
     st.write('Save a reopenable experiment with source copies, decisions, results and graph settings. Earlier saved revisions remain available.')
     with st.form(f'name-{key}'):

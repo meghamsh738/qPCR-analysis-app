@@ -8,7 +8,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from scipy import stats
 
-PALETTE = ['#087f8c', '#c66b3d', '#5c62a5', '#73934c', '#a95883', '#58778d']
+PALETTE = ['#2563eb', '#e76f51', '#0f766e', '#8b5cf6', '#b7791f', '#64748b']
 
 
 def graph_rows(frame, spec):
@@ -49,29 +49,57 @@ def result_figure(frame, spec):
     data['Group'] = data['Group'].fillna('').replace('', 'Ungrouped')
     groups = _groups(data, spec)
     fig = go.Figure()
-    for index, group in enumerate(groups):
-        sub = data[data['Group'] == group]
-        color = spec.get('palette', {}).get(group, PALETTE[index % len(PALETTE)])
-        fig.add_trace(go.Scatter(x=[index + _jitter(s) for s in sub.SampleId], y=sub.Value, mode='markers', name=group,
-            marker={'color': color, 'size': spec.get('point_size', 9), 'line': {'width': .7, 'color': 'white'}},
-            customdata=sub[['SampleId', 'Label', 'Status']].fillna('').to_numpy(),
-            hovertemplate='Sample %{customdata[1]}<br>ID %{customdata[0]}<br>Value %{y:.5g}<br>%{customdata[2]}<extra></extra>'))
-        mean = float(sub.Value.mean())
-        error = _error(sub.Value.to_numpy(float), spec.get('error', 'None'))
-        fig.add_trace(go.Scatter(x=[index-.21, index+.21], y=[mean, mean], mode='lines', line={'color':'#263536','width':2}, showlegend=False, hovertemplate='Mean %{y:.5g}<extra></extra>'))
-        if error:
-            fig.add_trace(go.Scatter(x=[index], y=[mean], mode='markers', marker={'size':1,'color':'#263536'}, error_y={'type':'data','array':[error],'visible':True,'color':'#263536'}, showlegend=False, hoverinfo='skip'))
+    # Matched-pair connectors sit behind all observations.
     if spec.get('paired') and 'PairId' in data:
         for pair, sub in data[data.PairId.fillna('') != ''].groupby('PairId', sort=False):
             if not sub.Group.duplicated().any() and len(sub) > 1:
                 ordered = sub.assign(_x=sub.Group.map({g:i for i,g in enumerate(groups)})).sort_values('_x')
-                fig.add_trace(go.Scatter(x=ordered._x, y=ordered.Value, mode='lines', line={'color':'#a7b5b5','width':1}, opacity=.7, showlegend=False, hoverinfo='skip'))
+                fig.add_trace(go.Scatter(x=ordered._x, y=ordered.Value, mode='lines',
+                    line={'color':'#a7b5b5','width':1}, opacity=.7, showlegend=False, hoverinfo='skip'))
+    for index, group in enumerate(groups):
+        sub = data[data['Group'] == group]
+        color = spec.get('palette', {}).get(group, PALETTE[index % len(PALETTE)])
+        mean = float(sub.Value.mean())
+        error = _error(sub.Value.to_numpy(float), spec.get('error', 'None'))
+        # Mean and uncertainty marks are deliberately behind the sample dots.
+        fig.add_trace(go.Scatter(x=[index-.075, index+.075], y=[mean, mean], mode='lines', line={'color':'#667085','width':1.5}, showlegend=False, hovertemplate='Mean %{y:.5g}<extra></extra>'))
+        if error:
+            fig.add_trace(go.Scatter(x=[index], y=[mean], mode='markers', marker={'size':1,'color':'#263536'}, error_y={'type':'data','array':[error],'visible':True,'color':'#263536'}, showlegend=False, hoverinfo='skip'))
+        fig.add_trace(go.Scatter(x=[index + _jitter(s) for s in sub.SampleId], y=sub.Value, mode='markers', name=group,
+            marker={'color': color, 'size': spec.get('point_size', 9), 'line': {'width': .7, 'color': 'white'}},
+            customdata=sub[['SampleId', 'Label', 'Status']].fillna('').to_numpy(),
+            hovertemplate='Sample %{customdata[1]}<br>ID %{customdata[0]}<br>Value %{y:.5g}<br>%{customdata[2]}<extra></extra>'))
     counts = data.groupby('Group').size().to_dict()
-    fig.update_layout(template='plotly_white', title=spec.get('title', ''), height=int(spec.get('height', 480)),
+    # Interactive review must fit a standard laptop window. Export dimensions
+    # remain controlled by the unchanged static_figure settings below.
+    fig.update_layout(template='plotly_white', title=spec.get('title', ''), height=420,
         margin={'l':65,'r':25,'t':65,'b':65}, font={'family':'Arial, sans-serif','color':'#23383a'},
         xaxis={'tickmode':'array','tickvals':list(range(len(groups))),'ticktext':[f'{g}<br>n = {counts[g]}' for g in groups], 'title':spec.get('xlabel','Group')},
         yaxis={'title':spec.get('ylabel','Value'),'type':spec.get('scale','linear').lower()}, showlegend=False)
     return fig, data, omitted
+
+
+def highlight_selected_sample(fig, sample_id, point_size=8):
+    """Highlight a sample without replacing its experiment-group colour."""
+    selected_point = None
+    for trace in fig.data:
+        if trace.mode == 'markers' and trace.customdata is not None:
+            ids = [str(point[0]) for point in trace.customdata]
+            matches = [index for index, value in enumerate(ids) if value == sample_id]
+            trace.selectedpoints = matches
+            trace.selected = {'marker': {'opacity': 1, 'size': int(point_size) + 2}}
+            trace.unselected = {'marker': {'opacity': .72}}
+            if matches:
+                index = matches[0]
+                selected_point = (trace.x[index], trace.y[index])
+    if selected_point is not None:
+        fig.add_trace(go.Scatter(
+            x=[selected_point[0]], y=[selected_point[1]], mode='markers',
+            marker={'size': int(point_size) + 9, 'color': 'rgba(255,255,255,0)',
+                    'line': {'width': 2, 'color': '#172033'}},
+            showlegend=False, hoverinfo='skip', name='Selected sample outline',
+        ))
+    return fig
 
 
 def static_figure(frame, spec, fmt='png', caption='', _return_figure=False):
@@ -82,17 +110,17 @@ def static_figure(frame, spec, fmt='png', caption='', _return_figure=False):
     data['Group'] = data['Group'].fillna('').replace('', 'Ungrouped')
     groups = _groups(data, spec)
     fig, ax = plt.subplots(figsize=(int(spec.get('width', 900))/100, int(spec.get('height',480))/100))
-    for index, group in enumerate(groups):
-        sub = data[data.Group == group]
-        ax.scatter([index+_jitter(s) for s in sub.SampleId], sub.Value, s=spec.get('point_size',9)**2/1.7, color=spec.get('palette',{}).get(group,PALETTE[index%len(PALETTE)]), edgecolors='white', linewidths=.5)
-        mean = sub.Value.mean(); error = _error(sub.Value.to_numpy(float),spec.get('error','None'))
-        ax.hlines(mean,index-.21,index+.21,color='#263536',linewidth=1.5)
-        if error: ax.errorbar(index,mean,yerr=error,color='#263536',capsize=4,fmt='none')
     if spec.get('paired') and 'PairId' in data:
         for _, sub in data[data.PairId.fillna('')!=''].groupby('PairId',sort=False):
             if len(sub)>1 and not sub.Group.duplicated().any():
                 ordered=sub.assign(_x=sub.Group.map({g:i for i,g in enumerate(groups)})).sort_values('_x')
                 ax.plot(ordered._x,ordered.Value,color='#a7b5b5',linewidth=.7,zorder=0)
+    for index, group in enumerate(groups):
+        sub = data[data.Group == group]
+        mean = sub.Value.mean(); error = _error(sub.Value.to_numpy(float),spec.get('error','None'))
+        ax.hlines(mean,index-.075,index+.075,color='#667085',linewidth=1.1,zorder=1)
+        if error: ax.errorbar(index,mean,yerr=error,color='#263536',capsize=4,fmt='none',zorder=1)
+        ax.scatter([index+_jitter(s) for s in sub.SampleId], sub.Value, s=spec.get('point_size',9)**2/1.7, color=spec.get('palette',{}).get(group,PALETTE[index%len(PALETTE)]), edgecolors='white', linewidths=.5,zorder=2)
     ax.set_xticks(range(len(groups)),[f'{g}\nn = {int((data.Group==g).sum())}' for g in groups])
     ax.set_xlabel(spec.get('xlabel','Group')); ax.set_ylabel(spec.get('ylabel','Value')); ax.set_title(spec.get('title',''))
     ax.set_yscale(spec.get('scale','linear').lower()); ax.spines[['top','right']].set_visible(False)
