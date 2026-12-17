@@ -55,11 +55,14 @@ def read_table(data, filename):
     else:
         text = data.decode('utf-8-sig')
         lines = text.splitlines()
-        candidate = next((line for line in lines if any(s in line.casefold() for s in ['\tct\t', '\tcq\t', ',cq', ',ct'])), '\n'.join(lines[:20]))
-        counts = {delimiter: candidate.count(delimiter) for delimiter in ['\t', ',', ';', '|']}
-        separator = max(counts, key=counts.get)
-        if counts[separator] == 0:
-            raise ValueError('Use a CSV or tab-separated table with a header row.')
+        if filename.casefold().endswith('.tsv'):
+            separator = '\t'
+        else:
+            candidate = next((line for line in lines if any(s in line.casefold() for s in ['\tct\t', '\tcq\t', ',cq', ',ct'])), '\n'.join(lines[:20]))
+            counts = {delimiter: candidate.count(delimiter) for delimiter in ['\t', ',', ';', '|']}
+            separator = max(counts, key=counts.get)
+            if counts[separator] == 0:
+                raise ValueError('Use a CSV or tab-separated table with a header row.')
         rows = list(csv.reader(io.StringIO(text), delimiter=separator))
         offset = _header_index(rows)
         header = [x.strip() for x in rows[offset]]

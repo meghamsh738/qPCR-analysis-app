@@ -35,6 +35,15 @@ def test_paste_grid_marks_invalid_cells_without_normalising_identifiers():
     assert raw.loc[0, 'Label'] == '007'
     assert raw.loc[0, 'Cq'] == '22.40'
 
+
+def test_pasted_tsv_stays_tabular_when_last_header_is_cq_and_label_contains_commas():
+    source = 'Well\tGene\tLabel\tCq\nA1\tTarget\tMouse 7, cortex, repeat\t22.40'
+    raw, details = read_table(source.encode(), 'Pasted plate.tsv')
+    assert list(raw.columns) == ['Well', 'Gene', 'Label', 'Cq']
+    assert raw.loc[0, 'Label'] == 'Mouse 7, cortex, repeat'
+    assert raw.loc[0, 'Cq'] == '22.40'
+    assert details == 'header row 1'
+
 def test_duplicate_headers_blocked():
     with pytest.raises(ValueError,match='Duplicate'):
         read_table(b'Well,Gene,Label,Cq,Cq\nA1,T,S,1,2','bad.csv')

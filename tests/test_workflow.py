@@ -107,6 +107,21 @@ def test_explicit_sample_id_links_assays_across_plates_with_matching_context():
     assert summary["Batch"].eq("run-3").all()
 
 
+def test_explicit_sample_id_keeps_source_text_but_groups_with_trimmed_key():
+    raw = pd.DataFrame([
+        {"Plate": "P1", "Well": "A1", "Gene": "Target", "Type": "Sample", "Label": "source", "Cq": 20,
+         "SampleId": " 007 ", "Group": "Control"},
+        {"Plate": "P1", "Well": "A2", "Gene": "Target", "Type": "Sample", "Label": "source", "Cq": 21,
+         "SampleId": "007", "Group": "Control"},
+    ])
+    wells = prepare_wells(raw)
+    assert wells["SampleId"].tolist() == [" 007 ", "007"]
+    summary = summarise_samples(wells)
+    assert len(summary) == 1
+    assert summary.iloc[0]["SampleId"] == " 007 "
+    assert summary.iloc[0]["NumericCount"] == 2
+
+
 def test_explicit_sample_id_with_conflicting_tissue_or_batch_is_blocked_across_genes():
     raw = pd.DataFrame([
         {"Plate": "P1", "Well": "A1", "Gene": "Target", "Type": "Sample", "Label": "animal-7", "Cq": 20,

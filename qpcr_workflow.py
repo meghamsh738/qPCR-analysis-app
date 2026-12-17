@@ -230,8 +230,8 @@ def prepare_wells(raw: pd.DataFrame) -> pd.DataFrame:
                 row["Plate"], row["Label"], row_id,
                 tissue=row["Tissue"], batch=row["Batch"],
             )
-        else:
-            sample_id = str(sample_id).strip()
+        # Explicit IDs stay byte-for-byte visible in the reviewed well table.
+        # Comparison and grouping paths use _identifier(), which trims a copy.
         result.at[index, "SampleId"] = sample_id
 
         missing_identity = [col for col in ("Plate", "Well", "Gene") if _identifier(row[col]) is None]
