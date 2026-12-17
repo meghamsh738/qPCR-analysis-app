@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from openpyxl import load_workbook
 from qpcr_io import read_table, suggested_mapping, map_columns, excel_results
-from qpcr_storage import new_run, encode_package, decode_package, save_run, save_preset, load_presets, storage_paths
+from qpcr_storage import new_run, encode_package, decode_package, save_run, save_preset, load_presets, save_working_draft, load_working_draft, storage_paths
 from qpcr_session import changed, fresh_run
 from qpcr_graphs import result_figure, static_figure, highlight_selected_sample
 
@@ -22,6 +22,19 @@ def test_native_results_preserves_undetermined_and_invalid():
     mapped=map_columns(raw,mapping)
     assert list(mapped.Cq)==['Undetermined','bad'] and len(mapped)==2
 
+
+def test_paste_grid_marks_invalid_cells_without_normalising_identifiers():
+    from paste_grid.validation import paste_grid_issues
+    source = 'Well\tGene\tLabel\tCq\nA1\tTarget\t007\t22.40\nA2\tTarget\t\tbad'
+    issues = paste_grid_issues(source)
+    assert issues == [
+        {'row': 2, 'col': 2, 'message': 'Label is missing.'},
+        {'row': 2, 'col': 3, 'message': 'Cq must be numeric or Undetermined.'},
+    ]
+    raw, _ = read_table(source.encode(), 'pasted.tsv')
+    assert raw.loc[0, 'Label'] == '007'
+    assert raw.loc[0, 'Cq'] == '22.40'
+
 def test_duplicate_headers_blocked():
     with pytest.raises(ValueError,match='Duplicate'):
         read_table(b'Well,Gene,Label,Cq,Cq\nA1,T,S,1,2','bad.csv')
@@ -35,6 +48,12 @@ def test_package_restores_decisions_and_graphs_and_detects_edits():
         decode_package(json.dumps(corrupted).encode())
     first=save_run(run);run['revision']+=1;run['name']='Changed';second=save_run(run)
     assert first!=second and first.exists()
+
+
+def test_standalone_module_does_not_create_workspace_drafts(tmp_path):
+    assert save_working_draft(new_run(), 'unpreviewed') is None
+    assert load_working_draft() is None
+    assert not list(tmp_path.rglob('working-draft.json'))
 
 def test_storage_rejects_external_and_symlink_paths(tmp_path,monkeypatch):
     monkeypatch.setenv('EASYLAB_DATA_PATH',str(tmp_path/'stable'))

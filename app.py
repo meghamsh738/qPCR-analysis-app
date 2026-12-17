@@ -9,8 +9,10 @@ from uuid import uuid4
 from pathlib import Path
 import pandas as pd
 import streamlit as st
+from paste_grid import paste_grid
+from paste_grid.validation import paste_grid_issues
 from qpcr_io import ALIASES, read_table, suggested_mapping, map_columns, records, source_record, excel_results
-from qpcr_storage import new_run, storage_paths, encode_package, decode_package, save_run, load_presets, save_preset, reference_sets, validate_reference_sets, MAX_REFERENCE_SETS, DEFAULT_REFERENCE_SET
+from qpcr_storage import new_run, storage_paths, encode_package, decode_package, save_run, load_presets, save_preset, load_working_draft, save_working_draft, working_draft_enabled, reference_sets, validate_reference_sets, MAX_REFERENCE_SETS, DEFAULT_REFERENCE_SET
 from qpcr_session import STEPS, changed, fresh_run, analysis_key, graph_defaults, preserve_standard_decisions, analyze_reference_sets, rows_for_reference_set
 from qpcr_example import practice_data
 from qpcr_workflow import prepare_wells, summarise_samples, make_standard_map, fit_curves
@@ -193,6 +195,28 @@ if 'run' not in st.session_state:
     st.session_state.run = new_run()
     st.session_state.undo = []
     st.session_state.generation = 0
+    st.session_state.draft_offer = None
+    st.session_state.draft_error = ''
+    st.session_state.draft_write_blocked = False
+    if working_draft_enabled():
+        try:
+            draft = load_working_draft()
+            if draft:
+                saved_run = draft['run']
+                has_content = bool(
+                    draft['pasteText'].strip()
+                    or saved_run.get('revision', 0)
+                    or saved_run.get('raw')
+                    or saved_run.get('sources')
+                    or saved_run.get('wells')
+                    or saved_run.get('results')
+                    or saved_run.get('name') != 'Untitled experiment'
+                )
+                if has_content:
+                    st.session_state.draft_offer = draft
+        except (ValueError, OSError) as exc:
+            st.session_state.draft_error = str(exc)
+            st.session_state.draft_write_blocked = True
 if 'next_step' in st.session_state:
     st.session_state.step = st.session_state.pop('next_step')
 run = st.session_state.run
@@ -260,6 +284,31 @@ def import_data(files):
     apply({'sources': sources, 'raw': records(raw), 'wells': [], 'standards': [], 'settings':settings, 'practice':False}, 0, approve=False)
 
 with st.sidebar:
+    draft_offer = st.session_state.get('draft_offer')
+    if draft_offer:
+        with st.container(border=True):
+            st.markdown('#### Recover working draft')
+            st.caption(f"{draft_offer['run']['name']} · revision {draft_offer['run']['revision']}. This is separate from saved experiment revisions.")
+            recover, start_fresh = st.columns(2)
+            if recover.button('Recover draft', type='primary', width='stretch'):
+                restored = draft_offer['run']
+                st.session_state.run = restored
+                st.session_state.undo = []
+                st.session_state.generation += 1
+                restored_key = f"{restored['runId']}-{restored['revision']}-{st.session_state.generation}"
+                st.session_state[f'{restored_key}_pasted_table'] = draft_offer['pasteText']
+                st.session_state.draft_offer = None
+                st.session_state.next_step = STEPS[0]
+                st.rerun()
+            if start_fresh.button('Start fresh', width='stretch'):
+                st.session_state.draft_offer = None
+                st.rerun()
+    if st.session_state.get('draft_error'):
+        st.warning(st.session_state.draft_error)
+        if st.button('Start a new working draft'):
+            st.session_state.draft_error = ''
+            st.session_state.draft_write_blocked = False
+            st.rerun()
     st.caption(f"{run['name']} · rev {run['revision']}")
     st.radio(
         'Analysis steps',
@@ -445,8 +494,20 @@ if stage == 0:
                     value = fresh_run(run)
                     value.update(name='Practice · target expression', practice=True, raw=records(example), sources=[source_record('practice.csv',example.to_csv(index=False).encode(),'Fictional example')])
                     replace_run(value)
-        with st.expander('Paste a CSV or tab-separated table'):
-            pasted = st.text_area('Table with header row')
+        with st.expander('Paste or edit a table'):
+            paste_value = st.session_state.get(f'{key}_pasted_table', '')
+            pasted = paste_grid(
+                paste_value,
+                label='Instrument table with a header row',
+                issues=paste_grid_issues(paste_value),
+                placeholder='Well\tGene\tLabel\tCq\nA1\tTarget\tSample 1\t22.4',
+                has_header=True,
+                min_columns=4,
+                key=f'{key}-paste-grid',
+            )
+            st.session_state[f'{key}_pasted_table'] = pasted
+            if pasted != paste_value:
+                st.rerun()
             if st.button('Preview pasted table', icon=':material/preview:', disabled=not pasted.strip()):
                 try:
                     import_data([('Pasted plate.tsv',pasted.encode())])
@@ -1008,3 +1069,10 @@ else:
     else:
         st.info('You can save work in progress. Calculate reviewed results to enable result exports.')
     st.caption('The package checksum checks file integrity. Original imported files remain unchanged; their copies are included in the package. Portable packages may contain sample identities.')
+
+if (working_draft_enabled() and not st.session_state.get('draft_offer')
+        and not st.session_state.get('draft_write_blocked')):
+    try:
+        save_working_draft(run, st.session_state.get(f'{key}_pasted_table', ''))
+    except (ValueError, OSError) as exc:
+        st.warning(f'Working draft could not be updated: {exc}')

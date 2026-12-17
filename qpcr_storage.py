@@ -11,6 +11,9 @@ from pathlib import Path
 FORMAT = 'easylab.qpcr'
 SCHEMA_VERSION = 1
 MAX_PACKAGE_BYTES = 50 * 1024 * 1024
+DRAFT_FORMAT = 'easylab.qpcr.working-draft'
+DRAFT_SCHEMA_VERSION = 1
+MAX_DRAFT_BYTES = 60 * 1024 * 1024
 
 
 def runtime_root():
@@ -205,6 +208,91 @@ def save_run(run):
     with target.open('xb') as f:
         f.write(data)
     return target
+
+
+def working_draft_enabled():
+    """Working drafts belong only to Suite folder workspaces."""
+    return bool(os.environ.get('EASYLAB_WORKSPACE_ID'))
+
+
+def _working_draft_path():
+    path = storage_paths()['data'] / 'working-draft.json'
+    if path.is_symlink() or path.parent.is_symlink() or path.parent.absolute() != path.parent.resolve():
+        raise ValueError('Linked working-draft storage is not allowed in EasyLab Next.')
+    return path
+
+
+def save_working_draft(run, paste_text=''):
+    """Atomically keep the latest recoverable UI state outside saved revisions."""
+    if not working_draft_enabled():
+        return None
+    if not isinstance(paste_text, str):
+        raise ValueError('Working-draft paste text must be text.')
+    package = json.loads(encode_package(run))
+    target = _working_draft_path()
+    if target.exists():
+        if target.is_symlink():
+            raise ValueError('Linked working-draft storage is not allowed in EasyLab Next.')
+        try:
+            previous = json.loads(target.read_text())
+            if previous.get('package') == package and previous.get('pasteText') == paste_text:
+                return target
+        except (OSError, ValueError, AttributeError):
+            # Replace an unreadable draft only after the new payload is complete.
+            pass
+    payload = {
+        'format': DRAFT_FORMAT,
+        'schemaVersion': DRAFT_SCHEMA_VERSION,
+        'workspaceId': os.environ['EASYLAB_WORKSPACE_ID'],
+        'savedAt': datetime.now(timezone.utc).isoformat(),
+        'package': package,
+        'pasteText': paste_text,
+    }
+    data = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False).encode('utf-8')
+    if len(data) > MAX_DRAFT_BYTES:
+        raise ValueError('The working draft exceeds 60 MB. Preview or split the pasted table before continuing.')
+    fd, temporary = tempfile.mkstemp(dir=str(target.parent), prefix='.working-draft-', suffix='.tmp')
+    temporary_path = Path(temporary)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if target.is_symlink():
+            raise ValueError('Linked working-draft storage is not allowed in EasyLab Next.')
+        os.replace(temporary_path, target)
+    finally:
+        if temporary_path.exists():
+            temporary_path.unlink()
+    return target
+
+
+def load_working_draft():
+    """Return a validated draft without changing or deleting it."""
+    if not working_draft_enabled():
+        return None
+    target = _working_draft_path()
+    if not target.exists():
+        return None
+    if target.is_symlink():
+        raise ValueError('Linked working-draft storage is not allowed in EasyLab Next.')
+    data = target.read_bytes()
+    if len(data) > MAX_DRAFT_BYTES:
+        raise ValueError('The working draft exceeds 60 MB and was left unchanged.')
+    try:
+        payload = json.loads(data)
+    except (ValueError, UnicodeError) as error:
+        raise ValueError('The working draft is unreadable and was left unchanged.') from error
+    if (not isinstance(payload, dict) or payload.get('format') != DRAFT_FORMAT
+            or payload.get('schemaVersion') != DRAFT_SCHEMA_VERSION
+            or payload.get('workspaceId') != os.environ.get('EASYLAB_WORKSPACE_ID')):
+        raise ValueError('The working draft does not belong to this workspace and was left unchanged.')
+    paste_text = payload.get('pasteText')
+    package = payload.get('package')
+    if not isinstance(paste_text, str) or not isinstance(package, dict):
+        raise ValueError('The working draft is incomplete and was left unchanged.')
+    run = decode_package(json.dumps(package, ensure_ascii=False, allow_nan=False).encode('utf-8'))
+    return {'run': run, 'pasteText': paste_text, 'savedAt': payload.get('savedAt', '')}
 
 
 def load_presets():
