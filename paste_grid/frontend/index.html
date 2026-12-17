@@ -17,6 +17,7 @@
       const parent = window.parent
       let grid = null
       let latest = ''
+      let pending = null
       let firstRender = true
       let lastHeight = 0
 
@@ -27,9 +28,17 @@
         lastHeight = height
         post('streamlit:setFrameHeight', { height })
       }
+      const markPasteText = value => {
+        const host = document.querySelector('[data-paste-grid]') || document.getElementById('root')
+        host.dataset.pasteText = value
+      }
 
       const render = (args, disabled) => {
-        latest = typeof args.value === 'string' ? args.value : ''
+        const incoming = typeof args.value === 'string' ? args.value : ''
+        if (pending === null || incoming === pending) {
+          latest = incoming
+          pending = null
+        }
         const props = {
           value: latest,
           label: args.label || 'Table',
@@ -40,12 +49,15 @@
           disabled: Boolean(disabled),
           onChange: value => {
             latest = value
+            pending = value
+            markPasteText(value)
             post('streamlit:setComponentValue', { value, dataType: 'json' })
             requestAnimationFrame(resize)
           },
         }
         if (grid) grid.update(props)
         else grid = mountGrid(document.getElementById('root'), props)
+        markPasteText(latest)
         if (firstRender) {
           firstRender = false
           requestAnimationFrame(() => { resize(); grid?.focus?.() })

@@ -9,7 +9,7 @@ from uuid import uuid4
 from pathlib import Path
 import pandas as pd
 import streamlit as st
-from paste_grid import paste_grid
+from paste_grid import draft_commit_receipt, draft_error_receipt, draft_offer_receipt, paste_grid
 from paste_grid.validation import paste_grid_issues
 from qpcr_io import ALIASES, read_table, suggested_mapping, map_columns, records, source_record, excel_results
 from qpcr_storage import new_run, storage_paths, encode_package, decode_package, save_run, load_presets, save_preset, load_working_draft, save_working_draft, working_draft_enabled, reference_sets, validate_reference_sets, MAX_REFERENCE_SETS, DEFAULT_REFERENCE_SET
@@ -196,6 +196,7 @@ if 'run' not in st.session_state:
     st.session_state.undo = []
     st.session_state.generation = 0
     st.session_state.draft_offer = None
+    st.session_state.draft_offer_baseline = ''
     st.session_state.draft_error = ''
     st.session_state.draft_write_blocked = False
     if working_draft_enabled():
@@ -1070,9 +1071,17 @@ else:
         st.info('You can save work in progress. Calculate reviewed results to enable result exports.')
     st.caption('The package checksum checks file integrity. Original imported files remain unchanged; their copies are included in the package. Portable packages may contain sample identities.')
 
-if (working_draft_enabled() and not st.session_state.get('draft_offer')
-        and not st.session_state.get('draft_write_blocked')):
-    try:
-        save_working_draft(run, st.session_state.get(f'{key}_pasted_table', ''))
-    except (ValueError, OSError) as exc:
-        st.warning(f'Working draft could not be updated: {exc}')
+if working_draft_enabled():
+    draft_text = st.session_state.get(f'{key}_pasted_table', '')
+    if st.session_state.get('draft_offer'):
+        st.html(draft_offer_receipt(st.session_state.get('draft_offer_baseline', '')))
+    elif st.session_state.get('draft_write_blocked'):
+        st.html(draft_error_receipt('write-blocked'))
+    else:
+        try:
+            save_working_draft(run, draft_text)
+        except (ValueError, OSError) as exc:
+            st.html(draft_error_receipt('save-failed'))
+            st.warning(f'Working draft could not be updated: {exc}')
+        else:
+            st.html(draft_commit_receipt(draft_text, run['runId'], run['revision']))

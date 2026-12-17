@@ -36,6 +36,23 @@ def test_paste_grid_marks_invalid_cells_without_normalising_identifiers():
     assert raw.loc[0, 'Cq'] == '22.40'
 
 
+def test_draft_receipts_hash_exact_utf8_text_and_keep_errors_separate():
+    from paste_grid import draft_commit_receipt, draft_error_receipt, draft_offer_receipt
+    source = 'Well\tLabel\nA1\t 007 α \n'
+    receipt = draft_commit_receipt(source, 'run<1>', 4)
+    assert 'data-easylab-draft ' in receipt
+    assert 'data-easylab-draft-protocol="1"' in receipt
+    assert 'data-easylab-draft-sha256="f132557f63740a42d0a5c9a856f18cc1213f2d0280126b2c62b7cc840cd0baaa"' in receipt
+    assert 'data-easylab-draft-run-id="run&lt;1&gt;"' in receipt
+    error = draft_error_receipt('save<failed>')
+    assert 'data-easylab-draft-error ' in error
+    assert 'data-easylab-draft ' not in error
+    assert 'save&lt;failed&gt;' in error
+    offer = draft_offer_receipt('')
+    assert 'data-easylab-draft-offer ' in offer
+    assert 'data-easylab-draft-offer-sha256="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"' in offer
+
+
 def test_pasted_tsv_stays_tabular_when_last_header_is_cq_and_label_contains_commas():
     source = 'Well\tGene\tLabel\tCq\nA1\tTarget\tMouse 7, cortex, repeat\t22.40'
     raw, details = read_table(source.encode(), 'Pasted plate.tsv')
