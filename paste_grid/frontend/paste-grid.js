@@ -27,7 +27,7 @@ const delimiterFor = (text) => {
 }
 
 /** Parse a pasted TSV or CSV table while retaining blank and trailing cells. */
-export function parseGrid(value) {
+export function parseGrid(value, rejectIncomplete = false) {
   const text = String(value ?? '').replace(/\r\n?/g, '\n')
   if (text === '') return [['']]
   const delimiter = delimiterFor(text)
@@ -58,14 +58,17 @@ export function parseGrid(value) {
       cell += character
     }
   }
+  if (quoted && rejectIncomplete) {
+    throw new SyntaxError('Paste cancelled. Close the quotation mark at ' + cellAddress(rows.length, row.length) + ' in the source table and paste again. Your existing cells are unchanged.')
+  }
   row.push(cell)
   rows.push(row)
   return rows
 }
 
-const encodeCell = (value) => {
+const encodeCell = (value, _index, row) => {
   const text = String(value ?? '')
-  return /[\t\n\r"]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
+  return /[\t\n\r"]/.test(text) || (row.length === 1 && text.includes(',')) ? `"${text.replaceAll('"', '""')}"` : text
 }
 
 /** Serialize without trimming or dropping blank rows and columns. */
@@ -148,7 +151,8 @@ export function mountGrid(host, initialProps) {
 
   const formula = makeElement('div', 'easylab-paste-grid__formula')
   address = makeElement('span', 'easylab-paste-grid__address', 'A1')
-  formulaInput = document.createElement('input')
+  formulaInput = document.createElement('textarea')
+  formulaInput.rows = 1
   formulaInput.className = 'easylab-paste-grid__formula-input'
   formulaInput.setAttribute('aria-label', 'Selected cell value')
   formulaInput.placeholder = props.placeholder ?? ''
@@ -203,7 +207,7 @@ export function mountGrid(host, initialProps) {
     focus = next
     if (!extend) anchor = next
     renderSelection()
-    const active = table.querySelector(`[data-row="${focus.row}"][data-column="${focus.column}"] input`)
+    const active = table.querySelector(`[data-row="${focus.row}"][data-column="${focus.column}"] :is(input,textarea)`)
     programmaticFocus = true
     active?.focus({ preventScroll: true })
     programmaticFocus = false
@@ -219,7 +223,14 @@ export function mountGrid(host, initialProps) {
     syncStatus()
   }
   const pasteAt = (startRow, startColumn, text) => {
-    const pasted = parseGrid(text)
+    let pasted
+    try {
+      pasted = parseGrid(text, true)
+    } catch (issue) {
+      issueLine.textContent = issue.message
+      issueLine.hidden = false
+      return
+    }
     const width = Math.max(...pasted.map((row) => row.length), 1)
     ensurePosition(startRow + pasted.length - 1, startColumn + width - 1)
     pasted.forEach((sourceRow, rowOffset) => {
@@ -247,7 +258,7 @@ export function mountGrid(host, initialProps) {
   const handleKeyDown = (event) => {
     if (props.disabled) return
     const target = event.target
-    const isInput = target instanceof HTMLInputElement
+    const isInput = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
     const rangeSelected = anchor.row !== focus.row || anchor.column !== focus.column
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
       event.preventDefault()
@@ -291,7 +302,7 @@ export function mountGrid(host, initialProps) {
     }
   }
   const handleCopy = (event) => {
-    const input = event.target instanceof HTMLInputElement ? event.target : null
+    const input = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement ? event.target : null
     const cellRange = anchor.row !== focus.row || anchor.column !== focus.column
     const hasTextSelection = input && input.selectionStart !== input.selectionEnd
     if (!input || cellRange || !hasTextSelection) {
@@ -312,7 +323,7 @@ export function mountGrid(host, initialProps) {
   }
   const render = () => {
     const active = document.activeElement
-    const caret = table.contains(active) && active instanceof HTMLInputElement
+    const caret = table.contains(active) && (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)
       ? [active.selectionStart, active.selectionEnd] : null
     rows = normalizeRows(rows, props.minColumns)
     focus = {
@@ -345,7 +356,9 @@ export function mountGrid(host, initialProps) {
         const cell = makeElement('td', 'easylab-paste-grid__cell')
         cell.dataset.row = String(rowIndex)
         cell.dataset.column = String(columnIndex)
-        const input = document.createElement('input')
+        // Single-line HTML inputs discard embedded line breaks on assignment.
+        const input = document.createElement(value.includes('\n') ? 'textarea' : 'input')
+        if (input instanceof HTMLTextAreaElement) input.rows = 2
         input.value = value
         input.disabled = Boolean(props.disabled)
         input.setAttribute('aria-label', `${columnName(columnIndex)}${rowIndex + 1}`)
@@ -398,7 +411,7 @@ export function mountGrid(host, initialProps) {
     formulaInput.disabled = Boolean(props.disabled)
     renderSelection()
     if (caret) {
-      const field = table.querySelector('[data-row="' + focus.row + '"][data-column="' + focus.column + '"] input')
+      const field = table.querySelector('[data-row="' + focus.row + '"][data-column="' + focus.column + '"] :is(input,textarea)')
       programmaticFocus = true
       field?.focus({preventScroll:true})
       field?.setSelectionRange(...caret)
@@ -426,7 +439,7 @@ export function mountGrid(host, initialProps) {
   })
   formulaInput.addEventListener('input', () => {
     setCell(focus.row, focus.column, formulaInput.value)
-    const input = table.querySelector(`[data-row="${focus.row}"][data-column="${focus.column}"] input`)
+    const input = table.querySelector(`[data-row="${focus.row}"][data-column="${focus.column}"] :is(input,textarea)`)
     if (input) input.value = formulaInput.value
   })
   formulaInput.addEventListener('keydown', (event) => {
