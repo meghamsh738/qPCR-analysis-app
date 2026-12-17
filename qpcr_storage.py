@@ -27,6 +27,21 @@ def runtime_root():
         raise ValueError('EasyLab Next cannot use the current app’s storage folder.')
     if root != resolved:
         raise ValueError('Use a real Next runtime folder, not a symbolic link.')
+    workspace = os.environ.get('EASYLAB_WORKSPACE_ID')
+    writer = os.environ.get('EASYLAB_WRITER_ID')
+    if workspace or writer:
+        try:
+            marker, lease = root / 'workspace.json', root / '.writer.json'
+            if not (workspace and writer) or marker.is_symlink() or lease.is_symlink():
+                raise ValueError
+            meta = json.loads(marker.read_text())
+            owner = json.loads(lease.read_text())
+            if (meta.get('format') != 'easylab.workspace' or meta.get('version') != 1
+                    or meta.get('id') != workspace or owner.get('token') != writer
+                    or not (root / 'data').is_dir() or (root / 'data').is_symlink()):
+                raise ValueError
+        except (OSError, ValueError, AttributeError) as error:
+            raise ValueError('The workspace is unavailable. Reconnect the original drive and retry.') from error
     return resolved
 
 
